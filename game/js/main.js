@@ -55,7 +55,7 @@ addEventListener('visibilitychange', () => { stale = 3; if (ready && !document.h
 fit();
 
 // ---------------------------------------------------------------- 저장
-if (own && !packed) await arrive();                                            // 링크에서 기록을 들고 홈페이지로 건너왔는가
+const came = own && !packed ? await arrive() : '';                              // 예전 링크에서 기록을 들고 홈페이지로 건너왔는가
 const save = loadSave(), store = () => { save.moon = lake.night; writeSave(save); };
 // ---------------------------------------------------------------- 위젯: 화면 구석에 작게 띄워 두기
 /** 앱 아이콘 그림 (네모난 PNG 의 주소) */
@@ -1267,7 +1267,7 @@ setTimeout(() => { $('loading').hidden = true; }, 750);
 ready = true;
 if (widget.small) hands.play = -1e9;
 for (const [title, sub] of said) ui.toast({ title, sub, hot: true });
-widget.begin();
+widget.begin(came);
 requestAnimationFrame(loop);
 pics.load().then(furnish, () => {});                                          // 도감, 상점, 주인의 그림은 화면이 뜬 다음에 받는다
 later(() => lake.ready(true), ...sound.chores, () => warmGiant(lordOf(place()).id));                 // 비와 눈, 소리, 주인은 그다음에 틈틈이

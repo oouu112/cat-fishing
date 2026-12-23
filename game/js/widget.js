@@ -3,7 +3,7 @@
 //  영상     링크로 연 게임. 다른 사이트 안에 들어 있어서 창은 못 열고, 화면 속 화면(PiP)으로 풍경을 비추기만 한다. 그것마저 막힌 화면이면 하던 기록을 들고 홈페이지로 건너가게 한다.
 //  앱       Claude 데스크톱 앱에서 "앱으로 설치" 한 창. 테두리 없는 작은 창이 늘 맨 위에 떠 있고, 누르면 커졌다가 다른 곳을 누르면 도로 작아진다.
 import { own, packed } from './files.js';
-import { adopt, brief, gather, parse, settled, squeeze } from './records.js';
+import { adopt, brief, gather, parse, settled, squeeze, undo } from './records.js';
 import { prepare } from './takeout.js';
 
 const KEY = 'cat-fishing.widget', WIDTHS = [320, 480, 640], WIDE = 700;         // 창이 이보다 좁으면 단추를 숨긴 작은 모습
@@ -45,7 +45,7 @@ export function createWidget({ stage, icon, sketch, change, tick, say, sound, ke
       b.textContent = label;
       row.append(b);
     }
-    card.className = [sub].flat().filter(Boolean).length > 1 ? 'tall' : '';                          // 설명이 두 줄이면 단추를 아래에 놓는다
+    card.className = [sub].flat().filter(Boolean).length > 1 || acts.some((a) => a[2] === 'wide') ? 'tall' : '';      // 설명이 두 줄이거나 단추의 말이 길면 단추를 아래에 놓는다
     card.replaceChildren(words, row);
     if (!card.isConnected) stage.append(card);
   }
@@ -164,7 +164,8 @@ export function createWidget({ stage, icon, sketch, change, tick, say, sound, ke
     document.body.classList.add('doze');
     note('작은 창에서 낚시하고 있어요', '이 탭을 닫으면 작은 창도 같이 닫혀요. 그대로 두고 다른 일을 하세요.', [['여기로 되돌리기', () => w.close()]]);
   }
-  const open = () => note('화면 구석에 작게 띄워 둘까요?', [host ? '작은 창에서도 눌러서 낚을 수 있어요.' : '작은 창에서 알아서 낚시해요.', fresh && '다른 곳에서 하던 기록은 Ctrl+V로 옮겨 올 수 있어요.'], [['띄우기', () => (host ? launch() : pop())], ['여기서 하기', shut, 'no'], ['기록 복사하기', copy, 'no']]);
+  let swapped = false;                                                          // 방금 다른 기록을 이어받아서 여기 있던 것과 바뀌었는가
+  const open = () => note('화면 구석에 작게 띄워 둘까요?', [host ? '작은 창에서도 눌러서 낚을 수 있어요.' : '작은 창에서 알아서 낚시해요.', fresh && '다른 곳에서 하던 기록은 Ctrl+V로 옮겨 올 수 있어요.'], [['띄우기', () => (host ? launch() : pop())], ['여기서 하기', shut, 'no'], swapped ? ['바꾸기 전 기록으로', undo, 'no'] : ['기록 복사하기', copy, 'no']]);
   /** 창이 좁으면 풍경만, 넓히면 보통 게임처럼 */
   function settleNest() {
     state = 'nest';
@@ -183,14 +184,12 @@ export function createWidget({ stage, icon, sketch, change, tick, say, sound, ke
     try { await navigator.clipboard.writeText(words); } catch { return say('기록을 복사하지 못했어요', '한 번 더 눌러 주세요'); }
     say('기록을 복사했어요', '옮겨 갈 게임 화면을 한 번 누르고 Ctrl+V를 누르세요');
   }
-  /** 가져온 기록과 지금 기록 가운데 고른다 */
+  /** 가져온 기록과 여기 있는 기록 가운데 고른다. 어느 쪽인지 헷갈리지 않게 단추에 숫자를 적는다 */
   function offer(rec, held) {
-    const from = !held ? '가져온' : packed ? '파일에 담긴' : '링크에서 온';
     store();
-    note(held ? '기록이 두 개 있어요. 어느 쪽으로 할까요?' : '이 기록으로 바꿀까요?', [`${from} 기록  ${brief(rec)}`, `${held ? '여기서 하던' : '지금'} 기록  ${brief(gather())}`], [
-      [held ? '하던 기록 그대로' : '그만두기', () => { settled(rec); shut(); if (packed || (own && desktop)) open(); }, held ? '' : 'no'],
-      [held ? `${from} 기록` : '바꾸기', () => { if (!adopt(rec)) say('기록을 옮기지 못했어요', '저장할 자리가 모자라요'); }, held ? 'no' : ''],
-    ]);
+    const back = () => { settled(rec); shut(); if (packed || (own && desktop)) open(); }, take = () => { if (!adopt(rec)) say('기록을 옮기지 못했어요', '저장할 자리가 모자라요'); };
+    if (!held) return note('이 기록으로 바꿀까요?', [`가져온 기록  ${brief(rec)}`, `지금 기록  ${brief(gather())}`], [['그만두기', back, 'no'], ['바꾸기', take]]);
+    note('기록이 두 개예요. 이어서 할 것을 고르세요', '', [[`여기서 하던 것: ${brief(gather(), false)}`, back, 'wide'], [`${packed ? '파일에 담긴 것' : '링크에서 온 것'}: ${brief(rec, false)}`, take, 'wide']]);
   }
   addEventListener('paste', (e) => { const rec = parse(e.clipboardData?.getData('text') || ''); if (rec) { e.preventDefault(); offer(rec, false); } });
 
@@ -315,9 +314,14 @@ export function createWidget({ stage, icon, sketch, change, tick, say, sound, ke
     /** 앱인데 아직 작은 창을 허락받지 않았는가 */
     get fresh() { return state === 'app' && !floating; },
     arm() { if (!state && !host && desktop && canPip()) arm(); },
-    /** 게임이 다 켜졌다. 제 창을 띄울 수 있는 화면이면 기록을 확인하고 띄울지 묻는다 (휴대폰에는 그런 창이 없다) */
-    begin() {
-      if (nest || !own || (!packed && !desktop)) return;
+    /** 게임이 다 켜졌다. came 은 예전 링크에서 들고 온 기록이 어떻게 됐는지 (records.js 의 arrive). 제 창을 띄울 수 있는 화면이면 띄울지 묻는다 (휴대폰에는 그런 창이 없다) */
+    begin(came = '') {
+      if (nest || !own) return;
+      swapped = came === 'swapped';
+      if (came === 'moved' || came === 'swapped') say('하던 기록으로 이어졌어요', brief(gather(), false));
+      if (came === 'broken') say('기록을 읽지 못했어요', '안내 화면에서 다시 한 번 눌러 주세요');
+      if (came === 'ask') return offer(parse(window.__carried), true);
+      if (!packed && !desktop) return;
       const rec = parse(window.__carried || '');
       if (rec) offer(rec, true); else if (host || canPip()) open(); else note('작은 창은 크롬이나 엣지에서 띄울 수 있어요', '크롬이나 엣지로 열어 주세요.', [['알겠어요', shut]]);
     },
