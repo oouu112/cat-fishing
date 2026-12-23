@@ -66,6 +66,7 @@ export function loadSave() {
   s.basket = (Array.isArray(s.basket) ? s.basket : []).filter((e) => Array.isArray(e) && byId[e[0]] && e[1] > 0).slice(0, 30);
   if (!(s.seen > 0)) s.seen = 0;
   mine = s.seen;
+  if (!(s.tint >= 0.2 && s.tint <= 1)) s.tint = 1;                               // 화면 위에 뜨는 단추와 알림이 얼마나 진한가
   if (typeof s.music !== 'boolean') s.music = s.sound !== false;            // 예전에는 소리 단추가 하나였다: 그때 켜고 끈 대로 음악에도 이어받는다. sound 는 배경소리
   if (!(s.wait >= 0 && s.wait < 1)) s.wait = 0;
   if (!(Number.isInteger(s.moon) && s.moon >= 0 && s.moon < 8)) s.moon = 0;

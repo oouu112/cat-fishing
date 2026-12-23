@@ -3,7 +3,7 @@
 @font-face { font-family: 'Galmuri11 Full'; src: url(vendor/galmuri/Galmuri11.woff2) format('woff2'); font-display: swap; }
 /* --s : 그림의 점 하나가 화면에서 차지하는 크기. main.js 가 창 크기에 맞춰 정한다. */
 :root {
-  --s: 2px; --u: 2px; --p: 1.333px; --h: var(--u);
+  --s: 2px; --u: 2px; --p: 1.333px; --h: var(--u); --tint: 1;
   --ink: #33262b; --paper: #f1e3c3; --paper-2: #e2cfa6; --line: #a88a5f; --dim: #8a7456;
   --red: #b8472f; --night: #17202c;
 }
@@ -21,7 +21,7 @@ canvas { display: block; image-rendering: pixelated; }
 button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
 button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s); }
 
-#hud, #hint, #card, .panel, #bank, #toasts, #haul, #tag, #fade, #born, #boss, #invite { --s: var(--u); }
+#hud, #hint, #card, .panel, #bank, #toasts, #haul, #tag, #fade, #born, #boss, #invite, #tint { --s: var(--u); }
 #hud, #bank { --s: var(--h); }      /* 윗줄 단추의 점 크기: 떠 있는 창에서만 따로 키운다 */
 #hud { position: absolute; top: calc(var(--s) * 6); right: calc(var(--s) * 6); display: flex; gap: calc(var(--s) * 3); }
 #hud button { width: calc(var(--s) * 19); height: calc(var(--s) * 19); display: grid; place-items: center; background: rgba(23, 32, 44, .62); }
@@ -35,7 +35,8 @@ button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s)
 #hud .widget.on { background: #d98a3a; }
 
 #hint { position: absolute; left: 50%; bottom: calc(var(--s) * 9); transform: translateX(-50%); margin: 0; padding: calc(var(--s) * 4) calc(var(--s) * 8) calc(var(--s) * 5); background: rgba(23, 32, 44, .82); color: #fbf1d8; font-size: calc(var(--s) * 12); line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .25s; }
-#hint.on { opacity: 1; }
+#hint.on { opacity: var(--tint); }
+body:has(#invite) #hint { visibility: hidden; }      /* 쪽지가 떠 있는 동안에는 겹치지 않게 */
 
 #card { position: absolute; --s: var(--c); left: 30%; top: 38%; width: calc(var(--s) * 236); transform: translate(-50%, -50%); padding: calc(var(--s) * 10) calc(var(--s) * 10) calc(var(--s) * 11); background: var(--paper); box-shadow: 0 0 0 calc(var(--s) * 2) var(--ink), 0 calc(var(--s) * 5) 0 calc(var(--s) * 2) rgba(12, 20, 28, .45); font-size: calc(var(--s) * 12); text-align: center; animation: pop .22s steps(4); }
 @keyframes pop { from { transform: translate(-50%, -38%); opacity: 0; } }
@@ -277,6 +278,20 @@ button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s)
 #tag { position: absolute; transform: translate(-50%, -100%); margin: 0; padding: calc(var(--s) * 2) calc(var(--s) * 5) calc(var(--s) * 3); background: rgba(23, 32, 44, .85); color: #fbf1d8; font-size: calc(var(--s) * 12); line-height: 1.15; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 /* 한동안 만지지 않으면 풍경과 물고기만 남는다 */
 #hud { transition: opacity .6s; }
+/* 투명도 설정: 화면 위에 뜨는 단추와 알림을 연하게 한다. 마우스를 올리면 또렷해진다 */
+#hud, #bank, #toasts { opacity: var(--tint); }
+#hud:has(:focus-visible), #bank:has(:focus-visible) { opacity: 1; transition-duration: .2s; }
+@media (hover: hover) { #hud:hover, #bank:hover { opacity: 1; transition-duration: .2s; } }
+#tint { position: absolute; z-index: 3; right: calc(var(--s) * 6); top: calc(var(--h) * 30); width: calc(var(--s) * 176); padding: calc(var(--s) * 8) calc(var(--s) * 11) calc(var(--s) * 9); background: var(--paper); box-shadow: 0 0 0 calc(var(--s) * 2) var(--ink); font-size: calc(var(--s) * 12); line-height: 1.3; cursor: default; touch-action: auto; }
+#tint p { margin: 0; }
+#tint div { display: flex; justify-content: space-between; color: #6d5a40; }
+#tint input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: calc(var(--s) * 22); margin: 0; background: none; cursor: pointer; }
+#tint input::-webkit-slider-runnable-track { height: calc(var(--s) * 6); background: linear-gradient(90deg, rgba(51, 38, 43, .16), var(--ink)); }
+#tint input::-moz-range-track { height: calc(var(--s) * 6); background: linear-gradient(90deg, rgba(51, 38, 43, .16), var(--ink)); }
+#tint input::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--s) * 10); height: calc(var(--s) * 16); margin-top: calc(var(--s) * -5); background: #d98a3a; box-shadow: 0 0 0 calc(var(--s) * 1.5) var(--ink); }
+#tint input::-moz-range-thumb { width: calc(var(--s) * 10); height: calc(var(--s) * 16); border: 0; border-radius: 0; background: #d98a3a; box-shadow: 0 0 0 calc(var(--s) * 1.5) var(--ink); }
+#tint input:focus-visible { outline: calc(var(--s) * 1) solid #ffd873; }
+.mini #tint { right: 7px; top: 60px; }
 .quiet #hud, .quiet #bank { opacity: 0; pointer-events: none; }
 .quiet #stage { cursor: none; }
 
@@ -288,7 +303,8 @@ button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s)
 .mini .toast:not(:last-child) { display: none; }
 #float { display: none; position: absolute; z-index: 3; right: 7px; top: 7px; gap: 4px; opacity: 0; transition: opacity .2s; -webkit-app-region: no-drag; app-region: no-drag; }
 .mini #float { display: flex; }
-#float.near, #float:hover, #float:focus-within { opacity: 1; }
+#float.near { opacity: var(--tint); }
+#float:hover, #float:focus-within { opacity: 1; }
 #float button { width: 44px; height: 44px; display: grid; place-items: center; background: rgba(23, 32, 44, .74); }
 #float button:hover { background: #d98a3a; }
 #float canvas { width: 33px; height: 33px; }
@@ -314,12 +330,14 @@ button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s)
 .mini.doze #invite small { display: none; }
 /* 위젯 파일의 떠 있는 창: 작은 채로도 눌러서 낚는다. 단추는 마우스를 올리면 나온다 */
 .nest.mini, .nest.mini #stage { -webkit-app-region: no-drag; app-region: no-drag; cursor: pointer; }
-.nest.mini #stage:hover #float { opacity: 1; }
+.nest.mini #stage:hover #float { opacity: var(--tint); }
+.nest.mini #stage #float:hover, .nest.mini #stage #float:focus-within { opacity: 1; }
 /* 창을 펼쳤을 때: 윗줄을 촘촘히 놓아 단추를 크게 한다 (크기는 main.js 의 fit) */
 .nest #hud, .nest #bank { top: calc(var(--s) * 4); gap: calc(var(--s) * 2); }
-.nest #hud { right: calc(var(--s) * 4); }
-.nest #bank { left: calc(var(--s) * 4); }
-.nest #hud .widget { gap: calc(var(--s) * 3); padding: 0 calc(var(--s) * 5) 0 calc(var(--s) * 4); }
+.nest #hud { right: calc(var(--s) * 3); }
+.nest #bank { left: calc(var(--s) * 3); }
+.nest #hud .widget { padding: 0 calc(var(--s) * 5); }
+.nest #hud .widget canvas { display: none; }
 /* 작은 창에서 게임이 돌아가는 동안 이 화면은 잠든다 */
 .doze #stage { cursor: default; }
 .doze #hud, .doze #bank, .doze #hint, .doze #toasts, .doze #haul, .doze #card { display: none; }
@@ -386,7 +404,8 @@ button:focus-visible { outline: var(--s) solid #ffd873; outline-offset: var(--s)
   #tools { width: 28px; height: 28px; }
   #purse .coin { gap: 5px; }
   #purse canvas, #pail canvas, #tools canvas { width: 16.5px; height: 16.5px; }
-  #invite { --s: 1.25px; }
+  #invite, #tint { --s: 1.25px; }
+  #tint { right: 50%; top: auto; bottom: 10px; transform: translateX(50%); }
   #toasts { left: 8px; top: 42px; }
   .toast { --s: 1.15px; }
   #haul { --s: var(--p); position: fixed; z-index: 2; left: 12px; right: 12px; width: auto; transform: translateY(-50%); }

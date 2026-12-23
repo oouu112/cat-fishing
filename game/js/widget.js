@@ -20,10 +20,10 @@ function remember() {
 
 /**
  * stage 게임 화면, icon(이름) 점 그림, sketch() 앱 아이콘 (그림 주소의 약속), change() 작아지거나 커졌을 때,
- * tick(now) 탭이 가려진 동안 대신 한 장 돌리기, say(제목, 설명) 구석 알림, sound { music, nature, flip('music' | 'nature') },
+ * tick(now) 탭이 가려진 동안 대신 한 장 돌리기, say(제목, 설명) 구석 알림, tint() 투명도 막대 열고 닫기, sound { music, nature, flip('music' | 'nature') },
  * keep() 지금 저장하기, doze() 저장하고 이 화면의 게임을 재우기
  */
-export function createWidget({ stage, icon, sketch, change, tick, say, sound, keep: store, doze }) {
+export function createWidget({ stage, icon, sketch, change, tick, say, tint, sound, keep: store, doze }) {
   const mem = remember(), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* 다음에 처음 자리에서 뜬다 */ } };
   const fresh = !gather().keys['cat-fishing.v1'];                                // 여기서 처음 켜는가
   let desk = null, install = null, state = '', mini = false, floating = false;
@@ -56,6 +56,7 @@ export function createWidget({ stage, icon, sketch, change, tick, say, sound, ke
   bar.id = 'float';
   tool('grow', '크게 하기', () => (nest ? stretch(widest()) : grow()));
   tool('size', '크기 바꾸기', () => { mem.size = (mem.size + 1) % WIDTHS.length; keep(); if (nest) stretch(WIDTHS[mem.size]); else shrink(); });
+  tool('tint', '투명도 설정', () => tint());
   const tune = tool('music', '음악', () => { sound.flip('music'); listen(); }), ear = tool('sound', '배경소리', () => { sound.flip('nature'); listen(); });
   const listen = () => { tune.replaceChildren(icon(sound.music ? 'music' : 'nomusic')); ear.replaceChildren(icon(sound.nature ? 'sound' : 'mute')); };
   if (!nest) tool('hide', '내려 두기', () => desk.window.hide().catch(quiet));

@@ -40,11 +40,12 @@ export async function squeeze(rec) {
 function album(rec, over) {
   for (const k in rec.keys) if (k !== MAIN && good(k, rec.keys[k]) && (over || !localStorage.getItem(k))) try { localStorage.setItem(k, rec.keys[k]); } catch { break; }      // 사진은 자리가 모자라면 그만둔다
 }
-/** 기록을 이 브라우저의 저장으로 앉힌다. 있던 기록은 한 벌 남긴다. 방금 저장한 것으로 도장을 찍어서, 옛 기록을 들고 있는 다른 탭이 덮어쓰지 못하게 한다 */
+/** 기록을 이 브라우저의 저장으로 앉힌다. 있던 기록은 한 벌 남긴다. 방금 저장한 것으로 도장을 찍어서, 옛 기록을 들고 있는 다른 탭이 덮어쓰지 못하게 한다. 어떤 기록을 옮겨 왔는지도 적어 둔다 */
 function seat(rec) {
   const old = localStorage.getItem(MAIN);
   if (old) localStorage.setItem(BEFORE, old);
   localStorage.setItem(MAIN, JSON.stringify({ ...JSON.parse(rec.keys[MAIN]), seen: Date.now() }));
+  try { localStorage.setItem(MOVED, print(rec.keys[MAIN])); } catch { /* 다음에 한 번 더 묻는다 */ }
   settled(rec);
 }
 /**
@@ -60,10 +61,9 @@ export async function arrive() {
     const bytes = Uint8Array.from(atob(tail.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), rec = parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()), mine = localStorage.getItem(MAIN);
     if (!rec) return 'broken';
     album(rec, false);
-    const mark = print(rec.keys[MAIN]), again = localStorage.getItem(MOVED) === mark;
-    localStorage.setItem(MOVED, mark);
-    // 여기서 더 많이 했다. 전에 옮겨 온 바로 그 기록이면 (링크의 기록은 이제 늘지 않는다) 여기서 하던 대로, 처음 보는 기록이면 고르게 한다
-    if (mine && heft(mine) >= heft(rec.keys[MAIN])) { if (again || print(mine) === mark) return 'moved'; window.__carried = rec; return 'ask'; }
+    const mark = print(rec.keys[MAIN]);
+    // 여기서 더 많이 했다. 전에 옮겨 와서 이어 하던 바로 그 기록이면 (링크의 기록은 이제 늘지 않는다) 여기서 하던 대로, 아니면 고르게 한다. 옮기지 않기로 했던 기록은 다음에도 다시 고를 수 있다
+    if (mine && heft(mine) >= heft(rec.keys[MAIN])) { if (localStorage.getItem(MOVED) === mark || print(mine) === mark) return 'moved'; window.__carried = rec; return 'ask'; }
     const had = mine && heft(mine) > 0;
     seat(rec);
     return had ? 'swapped' : 'moved';
@@ -75,6 +75,7 @@ export function undo() {
   if (!old) return;
   keep.on = false;
   seat({ keys: { [MAIN]: old }, t: Date.now() });
+  localStorage.removeItem(MOVED);                                                // 되돌렸으니 '이어 하기'를 다시 누르면 다시 옮긴다
   location.reload();
 }
 /** 이 덩어리는 이미 물어봤다고 적는다 */

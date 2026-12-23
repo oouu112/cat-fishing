@@ -46,8 +46,8 @@ function fit() {
   document.documentElement.style.setProperty('--c', `${(touch.matches ? Math.max(1, Math.round(dpr)) : Math.max(1, Math.floor(dots / 2))) / dpr}px`);     // 잡은 물고기 카드의 점 크기: 다른 화면의 절반
   document.documentElement.style.setProperty('--p', `${Math.max(1, Math.floor(Math.min(1.6, (innerWidth - 24) / 228) * dpr) / dpr)}px`);   // 휴대폰을 세로로 들었을 때 도감과 카드의 점 크기
   if (nest && !tiny) { // 떠 있는 창은 크게 펼쳐도 작다(크롬이 화면의 4분의 1까지만 열어 준다). 단추와 글자가 잘 보이게 창에 꼭 맞는 만큼 키운다
-    const w = VW * scale, h = VH * scale, snap = (v) => Math.max(1, dpr > 1 ? Math.floor(v * dpr) / dpr : v < 2 ? Math.floor(v * 4) / 4 : Math.floor(v)), u = snap(Math.min(w / 482, h / 275));
-    for (const [name, v] of [['--u', u], ['--c', snap(u * 0.7)], ['--h', snap(w / 372)]]) document.documentElement.style.setProperty(name, `${v}px`);
+    const w = VW * scale, h = VH * scale, row = $('hud'), units = (row.offsetWidth + $('bank').offsetWidth) / (parseFloat(getComputedStyle(row).getPropertyValue('--s')) || 1) + 10, snap = (v) => Math.max(1, dpr > 1 ? Math.floor(v * dpr) / dpr : v < 2 ? Math.floor(v * 4) / 4 : Math.floor(v)), u = snap(Math.min(w / 482, h / 275));
+    for (const [name, v] of [['--u', u], ['--c', snap(u * 0.7)], ['--h', snap(w / (units > 100 ? units : 372))]]) document.documentElement.style.setProperty(name, `${v}px`);
   } else document.documentElement.style.removeProperty('--h');
 }
 addEventListener('resize', fit);
@@ -66,6 +66,7 @@ widget = createWidget({
   stage, icon, sketch: appIcon,
   tick: (now) => frame(now),
   say: (title, sub) => { if (ready) ui.toast({ title, sub, hot: true }); else said.push([title, sub]); },
+  tint: () => ui.tint(),
   sound: { get music() { return save.music; }, get nature() { return save.sound; }, flip: (kind) => flipSound(kind) },
   keep: () => store(),
   /** 떠 있는 창에서 게임이 돌아가는 동안 이 화면의 게임은 잠들고, 저장도 하지 않는다 */
@@ -75,6 +76,7 @@ widget = createWidget({
     fit();
     stale = 3;
     if (!ready) return;
+    ui.tint(false);
     if (widget.mini) { ui.close(); ui.haul(null); }
     if (widget.small) hands.play = -1e9;
     else { hands.any = hands.play = performance.now(); if (!save.auto) { G.auto = false; G.down = false; } }
@@ -167,6 +169,9 @@ const ui = createUi({
   onFloat() { wake(); widget.press(); },
   onArm() { widget.arm(); },
   onToast(pic, title, sub) { widget.tell(pic, title, sub); },
+  /** 단추와 알림이 얼마나 진한가 (0.2 ~ 1). keepIt 이면 저장까지 */
+  onTint(v, keepIt) { save.tint = v; tinted(); if (keepIt) store(); },
+  onWidth() { if (widget.handy && !widget.mini) fit(); },
   onOpen() { G.down = false; G.released = false; stale = 3; wake(); },
   /** 상점이나 집에서 무언가 바뀌었다 */
   onChange() { stale = 3; furnish(); mingle(); store(); lake.dress(save.use); lake.place(save.use.props); },
@@ -176,6 +181,8 @@ const ui = createUi({
   onHatch: wakeEgg,
   onReplay(id) { const l = lordById[id], go2 = () => encore(l.id); ui.close(); if (indoors() || place() !== l.at) travel(l.at, go2); else go2(); },
 });
+const tinted = () => document.documentElement.style.setProperty('--tint', save.tint);
+tinted();
 const veils = () => { for (const f of G.fish) f.veil = !!f.sp.hidden && !save.log[f.sp.id]; };
 
 // ---------------------------------------------------------------- 색깔 연못

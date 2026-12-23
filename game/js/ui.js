@@ -29,6 +29,7 @@ const ART = {
   mute: ['...........', '....w......', '...ww......', '.wwww.r...r', '.wwww..r.r.', '.wwww...r..', '.wwww..r.r.', '...ww.r...r', '....w......', '...........', '...........'],
   music: ['...........', '...wwwwwww.', '...wwwwwww.', '...w.....w.', '...w.....w.', '...w.....w.', '...w.....w.', '.www...www.', 'wwww..wwww.', '.ww....ww..', '...........'],
   nomusic: ['....w......', '....ww.....', '....w.r...r', '....w..r.r.', '....w...r..', '....w..r.r.', '..www.r...r', '.wwww......', '..ww.......', '...........', '...........'],
+  tint: ['...........', '...wwwww...', '..wwww..w..', '.wwwww...w.', '.wwwww...w.', '.wwwww...w.', '.wwwww...w.', '.wwwww...w.', '..wwww..w..', '...wwwww...', '...........'],
   shop: ['...........', '.rrwwrrwwr.', '.rrwwrrwwr.', 'rrrwwrrwwrr', '.r.ww.rr.r.', '.ccccccccc.', '.cwwwcbbbc.', '.cwwwcbbbc.', '.cwcwcbbbc.', '.cwwwcccccc', '...........'],
   home: ['...wwwww...', '..w.....w..', '.w.......w.', 'wbbbbbbbbbw', 'wbbbbbbbbbw', 'wboobbobbbw', 'wbooooobbbw', 'wboobbobbbw', '.wbbbbbbbw.', '..wmmmmmw..', '...wwwww...'],
   trip: ['.....c.....', '.wwwwwwww..', '.wggggggww.', '.wwwwwwww..', '.....c.....', '..nnnnnnnn.', '.nnggggggn.', '..nnnnnnnn.', '.....c.....', '.....c.....', '....ccc....'],
@@ -134,7 +135,7 @@ function snapshot(url, maxW, maxH, thumb = false) {
 }
 const PHASE_NAME = { dawn: '새벽', day: '낮', dusk: '노을', night: '밤' };
 
-export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, onChange, onTrip, onBasket, onDev, onHatch, onReplay, onFloat, onArm, onToast, speed, sound }) {
+export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, onChange, onTrip, onBasket, onDev, onHatch, onReplay, onFloat, onArm, onToast, onTint, onWidth, speed, sound }) {
   const $ = (id) => document.getElementById(id);
   const hud = $('hud'), card = $('card'), hint = $('hint'), purse = $('purse'), tools = $('tools'), pail = $('pail'), haul = $('haul'), toasts = $('toasts'), panels = { book: $('book'), shop: $('shop'), home: $('home'), trip: $('trip'), dev: $('dev') };
   const btn = (label, fn, name) => {
@@ -152,18 +153,34 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   btn('물고기 도감', () => (now ? ui.open('book') : ui.dex()), 'book');
   const bHome = btn('내 물고기', () => ui.open('home'), 'home');
   btn('상점', () => ui.open('shop'), 'shop');
-  const bTrip = btn('다른 곳으로 가기', () => ui.open('trip'), 'trip'), bAuto = btn('저절로 낚시', onAuto, 'auto'), bMusic = btn('음악', () => onSound('music')), bSound = btn('배경소리', () => onSound('nature')), bFloat = btn('작은 창으로 띄우기', onFloat, 'float'), bWord = el('span', '', '위젯');
+  const bTrip = btn('다른 곳으로 가기', () => ui.open('trip'), 'trip'), bAuto = btn('저절로 낚시', onAuto, 'auto'), bMusic = btn('음악', () => onSound('music')), bSound = btn('배경소리', () => onSound('nature')), bTint = btn('투명도 설정', () => ui.tint(), 'tint'), bFloat = btn('작은 창으로 띄우기', onFloat, 'float'), bWord = el('span', '', '위젯');
   bFloat.append(bWord);                                                           // 그림만으로는 알기 어려우니 글자도 적는다
   bFloat.className = 'widget';
   bFloat.hidden = true;
   bFloat.addEventListener('pointerenter', onArm);
+  // 투명도: 막대를 끄는 동안 바로 달라지는 것이 보인다. 한동안 두면 저절로 닫힌다
+  const tintBox = $('tint'), slide = el('input');
+  let tintT = 0;
+  Object.assign(slide, { type: 'range', min: 20, max: 100, step: 5 });
+  slide.setAttribute('aria-label', '단추와 알림의 투명도');
+  tintBox.append(el('p', '', '단추와 알림 투명도'), slide, el('div', '', el('span', '', '연하게'), el('span', '', '진하게')));
+  const lingerTint = () => { clearTimeout(tintT); tintT = setTimeout(() => ui.tint(false), 7000); };
+  slide.addEventListener('input', () => { onTint(slide.value / 100, false); lingerTint(); });
+  slide.addEventListener('change', () => onTint(slide.value / 100, true));
+  tintBox.addEventListener('pointermove', lingerTint);
+  // 다른 곳을 누르면 닫는다. 물을 눌렀을 때는 닫기만 하고 던지지 않는다
+  addEventListener('pointerdown', (e) => {
+    if (tintBox.hidden || tintBox.contains(e.target) || e.target.closest?.('[aria-label="투명도 설정"]')) return;
+    ui.tint(false);
+    if (!e.target.closest?.('button, a, .panel')) e.stopPropagation();
+  }, true);
   const show = (b, name) => { if (b.dataset.icon !== name) { b.dataset.icon = name; b.replaceChildren(icon(name)); } };
   const money = (n) => el('span', 'coin', icon('coin'), String(n));
   const closer = (name) => { const b = button('close', () => ui.open(null), icon('close')); b.setAttribute('aria-label', `${name} 닫기`); return b; };
   /** 목록을 다시 그려도 보던 자리를 지킨다 */
   const refill = (box, ...kids) => { const old = box.querySelector('.scroll')?.scrollTop || 0; box.replaceChildren(...kids); const s = box.querySelector('.scroll'); if (s) s.scrollTop = old; };
   let under = null, boxed = false;                                                // 도감 밑에 펴 둔 집, 보관함을 보고 있는가
-  let sel = SPECIES[0].id, leaf = 'fish', kindSel = 'redwhite', koiSel = 0, lordSel = 'meok', slot = -1, seenSel = SIGHTS[0].id, hintText = '', now = null, tab = 'go', pailShown = -1, dev = { id: SPECIES[0].id, size: 0, more: false }, pick = { go: 'bowl', prop: 'pinwheel', bob: 'acorn', hat: 'beanie', cat: 'cheese' }, coinsShown = -1, eggsShown = 0;
+  let sel = SPECIES[0].id, leaf = 'fish', kindSel = 'redwhite', koiSel = 0, lordSel = 'meok', slot = -1, seenSel = SIGHTS[0].id, hintText = '', now = null, tab = 'go', pailShown = -1, dev = { id: SPECIES[0].id, size: 0, more: false }, pick = { go: 'bowl', prop: 'pinwheel', bob: 'acorn', hat: 'beanie', cat: 'cheese' }, coinsShown = -1, eggsShown = 0, wide = 0;
 
   // ---------------------------------------------------------------- 물고기 도감
   const bookTabs = () => {
@@ -444,7 +461,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   bornBox.addEventListener('click', () => { if (performance.now() - bornT > 350) { bornBox.hidden = true; if (now === 'home') { settle(); drawHome(); } } });
 
   // 화면과 버튼을 누른 것이 낚싯대로 전해지지 않게 막는다
-  for (const e of [hud, purse, tools, pail, haul, bornBox, ...Object.values(panels)]) for (const type of ['pointerdown', 'pointerup']) e.addEventListener(type, (ev) => ev.stopPropagation());
+  for (const e of [hud, purse, tools, pail, tintBox, haul, bornBox, ...Object.values(panels)]) for (const type of ['pointerdown', 'pointerup']) e.addEventListener(type, (ev) => ev.stopPropagation());
 
   const ui = {
     /** 열린 화면: 'book', 'shop', 'home', 없으면 null */
@@ -472,6 +489,8 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       if (f?.sp.koi) { leaf = 'koi'; const id = kindOf(f.sp.genes); if (kindById[id]) kindSel = id; } else if (f) { leaf = 'fish'; sel = f.id; } else if (kind) leaf = kind === 'yard' ? 'koi' : 'fish';
       if (now !== 'book') ui.open('book'); else drawBook();
     },
+    /** 투명도 막대를 열거나 닫는다 */
+    tint(open = tintBox.hidden) { clearTimeout(tintT); tintBox.hidden = !open; if (open) { slide.value = Math.round(save.tint * 100); lingerTint(); } },
     /** 겹쳐 연 것까지 모두 닫는다 */
     close() { under = null; if (now) ui.open(null); },
     toggleBook(open = now !== 'book') { if (open !== (now === 'book')) ui.open('book'); },
@@ -519,6 +538,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       if (eggs !== eggsShown) { eggsShown = eggs; bHome.querySelector('.dot')?.remove(); if (eggs) bHome.append(el('span', 'dot', String(eggs))); }
       bTrip.hidden = !save.own.valley && !save.own.bowl;
       bSky.hidden = bAuto.hidden = inside;
+      if (String(save.coins).length + (save.basket.length ? 9 + String(save.basket.length).length : 0) !== wide) { wide = String(save.coins).length + (save.basket.length ? 9 + String(save.basket.length).length : 0); requestAnimationFrame(onWidth); }      // 숫자가 길어지면 윗줄의 크기를 다시 맞춘다
       if (save.basket.length !== pailShown) { pailShown = save.basket.length; pail.hidden = !pailShown; pail.replaceChildren(icon('basket'), String(pailShown)); pail.setAttribute('aria-label', `바구니에 ${pailShown}마리`); }
       if (save.coins !== coinsShown) { const up = coinsShown >= 0 && save.coins > coinsShown; coinsShown = save.coins; purse.replaceChildren(money(coinsShown)); purse.setAttribute('aria-label', `코인 ${coinsShown}개`); if (up) { purse.classList.remove('pop'); void purse.offsetWidth; purse.classList.add('pop'); } }
     },
