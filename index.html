@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>고양이와 낚시</title>
+<meta name="description" content="켜 두면 알아서 낚시하는 픽셀 아트 방치 게임. PC 크롬에서는 화면 구석에 작은 위젯으로 띄울 수 있어요.">
+<script>window.__web = 'ebc6efe9';</script>
+<link rel="icon" type="image/png" href="art/app-icon.png?v=ebc6efe9">
+<link rel="stylesheet" href="style.css?v=ebc6efe9">
+</head>
+<body>
+<main id="stage" class="wait" aria-label="낚시터">
+  <div id="world">
+    <canvas id="lake"></canvas>
+  </div>
+  <canvas id="over" width="640" height="360"></canvas>
+  <canvas id="room" width="640" height="360" hidden></canvas>
+  <p id="tag" hidden></p>
+  <div id="bank">
+    <div id="purse" role="status"></div>
+    <button id="tools" type="button" title="개발자 모드" aria-label="개발자 모드"></button>
+    <button id="pail" type="button" title="바구니" hidden></button>
+  </div>
+  <div id="toasts" role="status"></div>
+  <nav id="hud"></nav>
+  <p id="hint" role="status"></p>
+  <section id="boss" hidden aria-label="주인의 기운"></section>
+  <section id="card" hidden aria-live="polite"></section>
+  <section id="haul" hidden aria-label="바구니"></section>
+  <p id="fade" aria-hidden="true"></p>
+  <section id="book" class="panel" hidden aria-label="물고기 도감"></section>
+  <section id="shop" class="panel" hidden aria-label="상점"></section>
+  <section id="home" class="panel" hidden aria-label="내 물고기"></section>
+  <section id="trip" class="panel" hidden aria-label="장소 고르기"></section>
+  <section id="dev" class="panel" hidden aria-label="개발자 모드"></section>
+  <section id="born" hidden aria-label="알이 깨어나요" aria-live="polite"></section>
+  <div id="loading" role="status"><img alt="" fetchpriority="high"><b></b><p><span>낚싯대를 챙기는 중…</span><i></i></p></div>
+</main>
+<script>
+  // 저장된 장소의 첫 그림을 바로 띄우고, 게임은 그 뒤에서 준비한다. 크기는 main.js 의 fit() 과 같은 식으로 정해야 어긋나지 않는다
+  {
+    const d = window.devicePixelRatio || 1, k = Math.min((innerWidth * d) / 640, (innerHeight * d) / 360), whole = k >= 1 && !matchMedia('(pointer: coarse)').matches;
+    document.documentElement.style.setProperty('--s', (whole ? Math.floor(k) : k) / d + 'px');
+    // 위젯 파일에 담겨 온 기록: 이 컴퓨터에 하던 기록이 없으면 그대로 이어서 하고, 있으면 게임이 어느 쪽으로 할지 묻는다
+    try {
+      const c = JSON.parse(document.getElementById('carried')?.textContent || 'null');
+      if (c && !localStorage.getItem('cat-fishing.v1')) { for (const k in c.keys) localStorage.setItem(k, c.keys[k]); localStorage.setItem('cat-fishing.carried', c.t); } else if (c?.keys?.['cat-fishing.v1'] && localStorage.getItem('cat-fishing.carried') !== String(c.t)) window.__carried = c;
+    } catch { /* 저장이 막혀 있으면 처음부터 */ }
+    const at0 = (path) => window.__pack?.[path] || path + (window.__web ? `?v=${window.__web}` : '');
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem('cat-fishing.v1')); } catch { /* 저장을 못 읽으면 호수부터 */ }
+    const own = (s && s.own) || {}, cover = document.getElementById('loading'), room = ['bowl', 'yard', 'tank'].includes(s && s.view) && own[s.view] ? s.view : '', at = s && s.place === 'valley' && own.valley ? 'valley' : 'lake';
+    cover.firstChild.src = at0(room ? `art/${room}-wide-dusk.png` : `art/first-${at}.webp`);
+    if (room) { cover.className = 'room'; cover.querySelector('span').textContent = '불을 켜는 중…'; }
+    new Image().src = at0(`art/bed-${at}.png`);                      // 물 밑바닥 그림도 미리
+  }
+</script>
+<script type="module" src="game.js?v=ebc6efe9"></script>
+</body>
+</html>

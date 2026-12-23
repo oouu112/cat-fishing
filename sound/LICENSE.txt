@@ -1,0 +1,5 @@
+owl.mp3  부엉이가 찾아왔을 때의 울음소리 (아메리카수리부엉이 Bubo virginianus)
+  녹음      felix.blume, "Great Horned Owl Duet at Canaveral Seashore"  https://freesound.org/people/felix.blume/sounds/612651/
+  이용 조건  CC0 1.0 (누구나 자유롭게)  https://creativecommons.org/publicdomain/zero/1.0/
+  고친 것    한 구절만 잘라 잡음을 던 것(받은 곳에서 다듬음)을 받아, 낮은 웅웅거림을 덜고 크기를 맞추고 끝을 서서히 줄였다.
+  받은 곳    https://github.com/Diabl0269/agentsynth-sound-packs (Animals 묶음)
