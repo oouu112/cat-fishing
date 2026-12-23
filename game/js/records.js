@@ -27,21 +27,27 @@ export function brief(rec) {
 }
 /** 얼마나 많이 했나: 지금까지 잡은 마릿수 */
 const heft = (raw) => { try { return Object.values(JSON.parse(raw).log || {}).reduce((a, b) => a + (b?.n || 0), 0); } catch { return -1; } };
-/** 기록을 주소 끝(# 뒤)에 붙일 만큼 줄인다. 사진은 뺀다. # 뒤는 서버로 보내지지 않고 브라우저 안에만 있다 */
+/** 기록을 주소 끝(# 뒤)에 붙일 만큼 줄인다. # 뒤는 서버로 보내지지 않고 브라우저 안에만 있다 */
 export async function squeeze(rec) {
-  const zip = new Blob([JSON.stringify({ ...rec, keys: { [MAIN]: rec.keys[MAIN] } })]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(zip).arrayBuffer());
+  const zip = new Blob([JSON.stringify(rec)]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(zip).arrayBuffer());
   let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-/** 링크에서 기록을 들고 건너왔으면 받는다. 여기서 하던 기록이 없으면 그대로 이어서 하고, 들고 온 쪽이 더 많이 했으면 게임이 켜진 다음 고르게 한다 */
+/** 풍경 사진을 옮겨 담는다. over 가 아니면 여기 없는 것만 */
+function album(rec, over) {
+  for (const k in rec.keys) if (k !== MAIN && good(k, rec.keys[k]) && (over || !localStorage.getItem(k))) try { localStorage.setItem(k, rec.keys[k]); } catch { break; }      // 사진은 자리가 모자라면 그만둔다
+}
+/** 예전 링크에서 기록을 들고 건너왔으면 받는다. 여기서 하던 기록이 없으면 그대로 이어서 하고, 들고 온 쪽이 더 많이 했으면 게임이 켜진 다음 고르게 한다 */
 export async function arrive() {
   const [, tail] = /^#r=([\w-]+)$/.exec(location.hash) || [];
   if (!tail) return;
   history.replaceState(null, '', location.pathname + location.search);
   try {
     const bytes = Uint8Array.from(atob(tail.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), rec = parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()), mine = localStorage.getItem(MAIN);
-    if (rec && !mine) { localStorage.setItem(MAIN, rec.keys[MAIN]); settled(rec); } else if (rec && heft(rec.keys[MAIN]) > heft(mine)) window.__carried = rec;
+    if (!rec) return;
+    if (!mine) { localStorage.setItem(MAIN, rec.keys[MAIN]); settled(rec); } else if (heft(rec.keys[MAIN]) > heft(mine)) window.__carried = rec;
+    album(rec, false);
   } catch { /* 못 읽는 기록이면 여기서 하던 대로 */ }
 }
 /** 이 덩어리는 이미 물어봤다고 적는다 */
@@ -54,7 +60,7 @@ export function adopt(rec) {
     if (old) localStorage.setItem(BEFORE, old);
     localStorage.setItem(MAIN, rec.keys[MAIN]);
   } catch { keep.on = true; return false; }
-  for (const k in rec.keys) if (k !== MAIN && good(k, rec.keys[k])) try { localStorage.setItem(k, rec.keys[k]); } catch { break; }      // 사진은 자리가 모자라면 그만둔다
+  album(rec, true);
   settled(rec);
   location.reload();
   return true;
