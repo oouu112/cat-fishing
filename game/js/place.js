@@ -1,0 +1,103 @@
+// 장소: 땅의 높이와 물 깊이, 장소마다 다른 색. 호수, 산골 계곡 가운데 지금 있는 곳을 기억한다.
+import * as K from '../vendor/noxe/scenes/kit.js';
+
+const n = K.noise2(31), v1 = K.noise2(404), v2 = K.noise2(91);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** 호수: 넓고 완만하다 */
+function lakeHeight(x, z) {
+  const wob = (n(x * 0.17 + 3, z * 0.17 + 8) - 0.5) * 2.6 + (n(x * 0.42 + 20, z * 0.42) - 0.5) * 1.3 + (n(x * 1.3, z * 1.3 + 9) - 0.5) * 0.45;
+  const back = -9.7 - z + wob * 0.6 + Math.max(0, Math.abs(x) - 8.5) * 0.42;
+  const front = z - 7.9 + wob * 0.45 + Math.max(0, Math.abs(x) - 8) * 0.3;
+  const left = -12.1 - x + wob * 0.6, right = x - 12.1 + wob * 0.6;
+  const cape = 1.7 - Math.hypot(x + 12.6, (z - 5.4) * 0.8) + wob * 0.12;
+  const islet = 0.62 - Math.hypot((x - 8.4) * 0.62, z + 5.9) + wob * 0.1;
+  const d = Math.max(back, front, left, right, cape, islet);
+  if (d < 0) return Math.max(-0.07 + d * 0.27, -1.3);
+  const h = 0.05 + Math.min(d, 0.9) * 0.34 + Math.max(0, d - 0.9) * 0.13 + (n(x * 0.8, z * 0.8 + 3) - 0.5) * 0.26 * K.smoothstep(0.2, 0.9, d);
+  return h + (0.02 - h) * K.smoothstep(-13.2, -15, z);   // 산 뒤는 낮춰서 산 너머로 비치지 않게 한다
+}
+
+/** 물에 잠기지 않는 큰 바위 [x, z, 크기] */
+export const ROCKS = [[-5.6, -6.7, 0.75], [8.9, -4.6, 0.95], [10.6, 1.2, 0.7], [-9.9, -3.2, 0.8], [6.2, -8.0, 0.7]];
+/** 못의 물이 넘쳐 떨어지는 바위 턱: 오른쪽 앞이 비스듬히 끊겨 있다. x 는 물이 넘치는 왼쪽 끝과 오른쪽 끝 */
+export const SPILL = { x: [5.0, 10.3] };
+export const lipAt = (x) => (x > 4.2 ? 5.55 - 0.5 * (x - 4.2) : 5.55 + 1.9 * (4.2 - x)) + (v1(x * 0.8 + 4, 11) - 0.5) * 0.6 + (v1(x * 0.42 + 2, 31) - 0.5) * 0.9;
+/** 못 뒤에 선 바위 등성이의 높이. 낮아서 뒤의 후지산이 산기슭까지 다 보인다 */
+export const crestAt = (x) => 0.95 + (v2(x * 0.33 + 2.2, 5) - 0.5) * 0.7 + 0.75 * Math.exp(-(((x - 7.4) / 2.2) ** 2)) + 0.35 * K.smoothstep(8, 12, Math.abs(x - 1));
+/** 계곡: 산꼭대기의 못. 뒤는 낮은 바위 등성이, 그 너머는 구름바다, 오른쪽 앞은 물이 넘쳐 떨어지는 벼랑이다 */
+function valleyHeight(x, z) {
+  const wob = (v1(x * 0.21 + 5, z * 0.21 + 2) - 0.5) * 2.4 + (v1(x * 0.6 + 9, z * 0.6) - 0.5) * 1.2 + (v1(x * 1.7, z * 1.7 + 4) - 0.5) * 0.5, e = z < -3 ? -9 : z - lipAt(x);      // 턱은 앞쪽에만 있다
+  if (e > 0) return sill(x) - 5.2 * K.smoothstep(0.02, 0.55, e) - e * 0.4;         // 턱 너머는 벼랑
+  const back = -8.7 - z + wob * 0.45 + Math.max(0, Math.abs(x - 1) - 8) * 0.55;
+  const front = z - 7.7 + wob * 0.5 + Math.max(0, Math.abs(x) - 8) * 0.35;
+  const left = -11.9 - x + wob * 0.6, right = x - 11.9 + wob * 0.6;
+  const cape = 1.7 - Math.hypot(x + 12.6, (z - 5.4) * 0.8) + wob * 0.12;
+  let rock = -9;
+  for (const [rx, rz, s] of ROCKS) { const a = x - rx, b = (z - rz) * 1.25, q = a * a + b * b; if (q < 25) rock = Math.max(rock, s * 0.8 - Math.sqrt(q)); }      // 더 멀면 어차피 바닥 깊이가 한계라 보지 않아도 된다
+  const d = Math.max(back, front, left, right, cape, rock);
+  let h;
+  if (d < 0) h = Math.max(-0.07 + d * 0.31, -1.3);
+  else {
+    h = 0.05 + Math.min(d, 0.9) * 0.34 + (v1(x * 0.8, z * 0.8 + 3) - 0.5) * 0.24 * K.smoothstep(0.2, 0.9, d);
+    h += Math.min(1.1, Math.max(0, Math.max(left, right) - 0.7) * 0.45);
+    if (back > 0) h = Math.max(h, 0.05 + cliff(x, back));
+    h += (0.02 - h) * K.smoothstep(-11.9, -13.1, z);                                // 등성이 너머는 떨어져 내려 구름에 잠긴다
+  }
+  return e > -5 ? Math.max(h, sill(x) + e * (0.24 + 0.9 * K.smoothstep(SPILL.x[0] + 1.6, SPILL.x[0] - 2.2, x) + 0.9 * K.smoothstep(SPILL.x[1] - 0.6, SPILL.x[1] + 1.4, x))) : h;      // 턱 가까이는 얕아진다
+}
+/** 못의 물이 닿지 않는 벼랑 쪽인가. 물 표면은 여기서 끊는다 */
+export const beyond = (x, z) => z > brim(x);
+/** x 에서 물이 끝나는 앞쪽 자리 */
+export const brim = (x) => (now === 'valley' ? lipAt(x) + (dry(x) > 0.3 ? -0.12 : 0.2) : 99);
+/** 턱의 양 끝은 물 위로 나온 바위다 */
+const dry = (x) => Math.max(K.smoothstep(SPILL.x[0], SPILL.x[0] - 0.7, x), K.smoothstep(SPILL.x[1], SPILL.x[1] + 0.7, x));
+const sill = (x) => -0.13 + dry(x) * (0.42 + (v1(x * 2.1, 5) - 0.5) * 0.3);
+const hash = (i, k) => { const h = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return h - Math.floor(h); };
+/** 절벽을 이루는 바위 덩어리 한 줄: 너비가 제각각인 덩어리마다 높이와 물러난 정도가 다르다. [물러난 거리, 높이, 틈까지의 거리] */
+function blocks(x, k, wide) {
+  const u = x / wide + (v2(x * 0.9 + k * 13, 7) - 0.5) * 0.5 + k * 3.7;
+  let i = Math.floor(u);
+  const cut = hash(i, k + 50) * 0.36;                                              // 덩어리 사이의 경계를 불규칙하게
+  if (u - i < cut) i--;
+  const from = i + hash(i, k + 50) * 0.36, to = i + 1 + hash(i + 1, k + 50) * 0.36;
+  return [hash(i, k), hash(i, k + 20), Math.min(u - from, to - u) * wide];
+}
+/** 바위 등성이를 이루는 세 단: [번호, 덩어리 너비, 물러난 거리, 등성이 높이에 견준 높이] */
+const STEPS = [[1, 2.3, 1.45, 0.86], [2, 1.7, 0.78, 0.54], [3, 1.25, 0.14, 0.25]];
+/** x 만으로 정해지는 것들. 같은 x 에서 앞뒤로 여러 번 재므로 마지막 것을 기억해 둔다: at, top 단마다의 시작과 높이, soil 등성이 위 흙의 바탕 */
+const at = [0, 0, 0], top = [0, 0, 0];
+let atX = NaN, soil0 = 0;
+function face(x) {
+  const tall = crestAt(x);
+  STEPS.forEach(([k, wide, back, part], i) => {
+    const [a, b, crack] = blocks(x, k, wide);
+    at[i] = back + (a - 0.5) * 0.62 + (crack < 0.07 ? 0.16 : 0);
+    top[i] = tall * (part + (b - 0.5) * 0.34);
+  });
+  soil0 = tall * 0.94;                                                             // 등성이 위의 흙
+  atX = x;
+}
+/** 바위 등성이의 높이. d 물가에서 뒤로 물러난 거리 */
+function cliff(x, d) {
+  if (x !== atX) face(x);
+  let h = 0;
+  for (let i = 0; i < 3; i++) { const e = d - at[i]; if (e > 0) h = Math.max(h, top[i] * K.smoothstep(0, 0.1, e) * (1 - 0.07 * Math.exp(-e * 7))); }
+  return h + (Math.max(h, soil0 + (d - 2.2) * 0.12) - h) * K.smoothstep(1.75, 2.35, d);
+}
+
+/** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색) */
+export const PLACES = {
+  lake: { name: '호숫가', height: lakeHeight, water: { shallow: '#8fae93', deep: '#2f6a78', foam: '#e4efe6' },
+    bed: [0xc2b483, 0xb5b081, 0xa7ac7f, 0x98a881, 0x87a384, 0x769e86, 0x679887, 0x589288, 0x4f8c88, 0x468687, 0x408085, 0x3a7b81, 0x36757e, 0x32707a, 0x2e6b76], weeds: 30, leaf: ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'] },
+  valley: { name: '산골 계곡', height: valleyHeight, water: { shallow: '#a3cdb0', deep: '#1f7476', foam: '#f2fbf6' },
+    bed: [0xb1b6a4, 0xa7b5a1, 0x9db39f, 0x92b49d, 0x87b79d, 0x79b59b, 0x65ae98, 0x4fa695, 0x439d91, 0x37948c, 0x2f8c88, 0x298582, 0x247d7d, 0x207678, 0x1c6e73], weeds: 7, leaf: ['#ffc6d8', '#f9a0be', '#ffe1ea', '#f48bae'] },
+};
+
+let now = 'lake';
+export const setPlace = (id) => { now = PLACES[id] ? id : 'lake'; };
+export const place = () => now;
+export const look = () => PLACES[now];
+export const height = (x, z) => PLACES[now].height(x, z);
+/** 물 깊이 0(물가) ~ 1(가장 깊은 곳). 땅이거나 턱 너머면 0 */
+export const depthAt = (x, z) => (now === 'valley' && z > lipAt(x) - 0.1 ? 0 : clamp(-height(x, z) / 1.3, 0, 1));
