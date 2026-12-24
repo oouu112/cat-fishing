@@ -6,7 +6,7 @@ import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond } 
 import { createPond } from './pond.js';
 import { TANK, pics } from './pics.js';
 import { breath, later, waiting } from './warm.js';
-import { SPECIES, byId, pickSpecies, phaseOf, weightOf, topLength, SQUASH, rollSize, LOW } from './fish.js';
+import { SPECIES, byId, pickSpecies, phaseOf, weightOf, topLength, SQUASH, rollSize, LOW, gradeOf } from './fish.js';
 import { artSprite, fishSprite } from './sprite.js';
 import { createSpray } from './spray.js';
 import { createUi, icon } from './ui.js';
@@ -14,7 +14,7 @@ import { createSound } from './sound.js';
 import { file, own, packed } from './files.js';
 import { arrive } from './records.js';
 import { drawBob, drawCoin } from './bobber.js';
-import { keep, loadSave, writeSave, record } from './shop.js';
+import { keep, loadSave, writeSave, record, jot } from './shop.js';
 import { HOMES, createHome } from './home.js';
 import { fillBasket, emptyBasket, photoOf, keepPhoto, seeSight } from './idle.js';
 import { sightById } from './sights.js';
@@ -826,6 +826,7 @@ function triumph(dt) {
   G.passT = rnd(230, 460);
   if (W.replay) { G.auto = idling(); G.ai.t = 1.5; return go('idle'); }
   const lord = lordById[W.id], got = winLord(save, lord);
+  jot(save, [lord.id, got.cm, Date.now(), place(), '', got.first ? 1 : 0]);
   store();
   furnish();
   sound.coin(true);
@@ -895,6 +896,7 @@ const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 /** 비단잉어를 낚았을 때: 놓아준 아이면 다시 놓아주고, 야생이면 연못으로 데려온다 */
 function tameCatch(who, cm) {
   const got = catchKoi(save, who, cm), k = got.koi;
+  jot(save, ['koi', cm, Date.now(), place(), '', got.isNew ? 1 : 0, k.g]);
   if (k.i) rest[k.i] = G.t + 90;
   furnish();
   return { ...got, rare: (kindById[kindOf(k.g)]?.star || 0) > 3, line: got.again ? `호수에 놓아준 아이예요${got.up >= 0.1 ? ` · ${got.up.toFixed(1)}cm 자랐어요` : ''}` : { yard: '마당 연못이 있으면 데려올 수 있어요', same: '같은 색이 여섯 마리나 있어서 보내 주었어요', full: '보관함까지 가득 차서 보내 주었어요', box: '보관함에 넣어 두었어요', '': '마당 연못으로 데려왔어요' }[got.why], tag: got.isNew ? '새 무늬!' : got.again ? '다시 만났어요' : '' };
@@ -1034,7 +1036,7 @@ function step(dt) {
         sound.coin();
         sound.meow();
         if (!G.auto && !widget.mini) { ui.card(sp, cm, got); go('card'); }
-        else { ui.toast({ ...(who ? { koi: sp.genes } : { fish: sp.id }), title: sp.name, sub: `${cm.toFixed(1)}cm`, coins: got.coins, crown: got.crown, hot: got.isNew || got.crown || got.rare, tag: got.tag || (got.isNew ? (sp.hidden ? '히든!' : '처음!') : got.isBest ? '최고!' : '') }); G.land = null; G.ai.t = rnd(2, 4.5); go('idle'); }    // 저절로 낚은 것은 무엇이든 구석에 작게
+        else { ui.toast({ ...(who ? { koi: sp.genes } : { fish: sp.id }), title: sp.name, sub: `${cm.toFixed(1)}cm`, coins: got.coins, crown: got.crown, grade: who ? 0 : gradeOf(sp), hot: got.isNew || got.crown || got.rare, tag: got.tag || (got.isNew ? (sp.hidden ? '히든!' : '처음!') : got.isBest ? '최고!' : '') }); G.land = null; G.ai.t = rnd(2, 4.5); go('idle'); }    // 저절로 낚은 것은 무엇이든 구석에 작게
       }
       break;
     case 'card':

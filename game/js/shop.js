@@ -1,8 +1,8 @@
 // 상점: 파는 물건과 저장. 물건은 모두 꾸미기용이라 낚시에는 영향을 주지 않는다.
-import { SPECIES, byId, crownOf, livesIn } from './fish.js';
+import { SPECIES, byId, crownOf, gradeOf, livesIn } from './fish.js';
 import { PLACES } from './place.js';
 import { cleanKoi, startPond } from './breed.js';
-import { cleanLord } from './lord.js';
+import { cleanLord, lordById } from './lord.js';
 import { HOMES, fitsHome } from './home.js';
 
 export const TABS = [['go', '집과 여행'], ['prop', '자리 꾸미기'], ['bob', '찌'], ['hat', '모자'], ['cat', '고양이']];
@@ -52,8 +52,8 @@ export const ITEMS = [
 ];
 export const itemById = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 
-/** 잡았을 때 받는 코인: 한 마리에 1, 드문 종은 2, 히든은 10. 왕관이나 처음 잡은 종이면 조금 더 */
-export const coinsFor = (sp, crown, isNew) => (sp.star >= 4 ? 10 : sp.star === 3 ? 2 : 1) + ({ gold: 3, mini: 2, silver: 1 }[crown] || 0) + (isNew ? 2 : 0);
+/** 잡았을 때 받는 코인: 한 마리에 1, 희귀는 2, 영웅은 3, 전설은 10. 왕관이나 처음 잡은 종이면 조금 더 */
+export const coinsFor = (sp, crown, isNew) => [1, 1, 1, 2, 3, 10][gradeOf(sp)] + ({ gold: 3, mini: 2, silver: 1 }[crown] || 0) + (isNew ? 2 : 0);
 
 const KEY = 'cat-fishing.v1';
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -75,6 +75,7 @@ export function loadSave() {
   if (!s.own[s.home]) s.home = 'bowl';
   if (!HOMES[s.view] || !s.own[s.view]) s.view = '';                      // 호수 대신 띄워 둔 집 ('' 이면 바깥)
   s.basket = (Array.isArray(s.basket) ? s.basket : []).filter((e) => Array.isArray(e) && byId[e[0]] && e[1] > 0).slice(0, 30);
+  s.diary = (Array.isArray(s.diary) ? s.diary : []).filter((e) => Array.isArray(e) && e[1] > 0 && e[2] > 0 && (byId[e[0]] || lordById[e[0]] || (e[0] === 'koi' && isObj(e[6])))).slice(0, DIARY);
   if (!(s.seen > 0)) s.seen = 0;
   mine = s.seen;
   if (!(s.tint >= 0.2 && s.tint <= 1)) s.tint = 1;                               // 화면 위에 뜨는 단추와 알림이 얼마나 진한가
@@ -126,10 +127,19 @@ export function moveFish(s, home, id) {
   s.fish[home].push(id);
   return true;
 }
-/** 잡은 기록을 남기고 카드에 쓸 것을 돌려준다 */
-export function record(s, sp, cm) {
+/** 낚시 기록장에 적는다. 최근 것부터 [무엇, cm, 때, 곳, 왕관, 처음인가, 비단잉어의 무늬] */
+export const DIARY = 60;
+export function jot(s, e) {
+  if (!s.diary) return;
+  s.diary.unshift(e);
+  if (s.diary[1]?.[2] > e[2]) s.diary.sort((a, b) => b[2] - a[2]);          // 바구니에 있던 것은 잡힌 때의 자리로
+  if (s.diary.length > DIARY) s.diary.length = DIARY;
+}
+/** 잡은 기록을 남기고 카드에 쓸 것을 돌려준다. t 잡은 때, p 잡은 곳 */
+export function record(s, sp, cm, { t = Date.now(), p = s.place } = {}) {
   const old = s.log[sp.id], crown = crownOf(sp, cm), isNew = !old, isBest = !!old && cm > old.best, coins = coinsFor(sp, crown, isNew);
-  s.log[sp.id] = { n: (old?.n || 0) + 1, best: Math.max(old?.best || 0, cm), min: Math.min(old?.min ?? Infinity, cm) };
+  s.log[sp.id] = { ...(old || { t, p }), n: (old?.n || 0) + 1, best: Math.max(old?.best || 0, cm), min: Math.min(old?.min ?? Infinity, cm) };
+  jot(s, [sp.id, cm, t, p, crown, isNew ? 1 : 0]);
   s.coins += coins;
   return { crown, isNew, isBest, coins };
 }

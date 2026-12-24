@@ -18,7 +18,7 @@ export function fillBasket(save, seconds, place) {
     let sp = null;
     for (let i = 0; i < 20 && (!sp || sp.hidden); i++) sp = pickSpecies(draw(PHASES), draw(SKIES), place);
     if (sp.hidden) continue;
-    save.basket.push([sp.id, Math.round((sp.size[0] + (sp.size[1] - sp.size[0]) * rollSize()) * 100) / 100]);
+    save.basket.push([sp.id, Math.round((sp.size[0] + (sp.size[1] - sp.size[0]) * rollSize()) * 100) / 100, place, Math.round(Date.now() - save.wait * BASKET.every * 1000)]);
     added++;
   }
   return added;
@@ -40,7 +40,7 @@ export function peekBasket(save) {
 }
 /** 바구니를 비우고 도감과 코인에 넣는다 */
 export function emptyBasket(save) {
-  for (const [id, cm] of save.basket) record(save, byId[id], cm);
+  for (const [id, cm, p, t] of save.basket) record(save, byId[id], cm, { p: p || save.place, t: t || Date.now() });
   save.basket = [];
 }
 
