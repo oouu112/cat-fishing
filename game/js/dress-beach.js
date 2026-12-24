@@ -94,12 +94,12 @@ function surf({ x0, x1, line, from, to, y, wash, nx = 200, rows = 16 }) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
   g.setIndex(I);
-  const u = { uTime: shared.uTime, uLight: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Color('#bff4ea') } };
+  const u = { uTime: shared.uTime, uLight: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Color('#bff4ea') }, uGlow: { value: new THREE.Color(0, 0, 0) } };
   const mesh = new THREE.Mesh(g, fxMaterial({
     uniforms: u, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: NOISE + (wash ? /* glsl */`
-      uniform float uTime; uniform vec3 uLight, uTint; varying vec2 vUv;
+      uniform float uTime; uniform vec3 uLight, uTint, uGlow; varying vec2 vUv;
       void main() {
         float x = vUv.x, v = vUv.y, white = 0.0, film = 0.0;
         for (int k = 0; k < 3; k++) {
@@ -116,10 +116,10 @@ function surf({ x0, x1, line, from, to, y, wash, nx = 200, rows = 16 }) {
           if (v > -0.12 && q > 0.55 && q < 0.97) film = max(film, 1.0);
         }
         if (white < 0.5 && film < 0.5) discard;
-        gl_FragColor = white > 0.5 ? vec4(uLight, 0.95) : vec4(uTint * uLight, 0.42);
+        gl_FragColor = white > 0.5 ? vec4(uLight + uGlow, 0.95) : vec4(uTint * uLight + uGlow * 0.35, 0.42);
         gNormal = vec4(0.0);
       }` : /* glsl */`
-      uniform float uTime; uniform vec3 uLight, uTint; varying vec2 vUv;
+      uniform float uTime; uniform vec3 uLight, uTint, uGlow; varying vec2 vUv;
       void main() {
         float x = vUv.x, v = vUv.y, white = 0.0, face = 0.0;
         float open = smoothstep(0.60, 0.72, aNoise(vec2(x * 0.23 + 40.0, 9.0)));                                                         // 산호 띠가 끊긴 곳에서는 부서지지 않는다
@@ -133,7 +133,7 @@ function surf({ x0, x1, line, from, to, y, wash, nx = 200, rows = 16 }) {
           else if (back < 0.95 && lace > 0.70 + 0.22 * back - 0.14 * tall) white = 1.0;
         }
         if (white < 0.5 && face < 0.5) discard;
-        gl_FragColor = white > 0.5 ? vec4(uLight, 0.96) : vec4(uTint * uLight, 0.5);
+        gl_FragColor = white > 0.5 ? vec4(uLight + uGlow, 0.96) : vec4(uTint * uLight + uGlow * 0.35, 0.5);
         gNormal = vec4(0.0);
       }`),
   }));
@@ -310,7 +310,9 @@ export function dress({ root, rand, foliage, instanced, lights, dock, DOCK }) {
   return {
     far: [...backdrop, meadow],
     perch: [px + 0.1, DOCK.y + 0.975, pz],        // 새가 내려앉는 자리: 등을 건 가로대
-    update(t, dt, env) {
+    update(t, dt, env, sights) {
+      const tide = sights?.tide || 0;                                                // 밤바다가 푸르게 빛나는 정도
+      for (const w of [shore, reef]) w.u.uGlow.value.setRGB(0.1, 1.25, 2.3).multiplyScalar(tide);
       const dim = 1 - env.daylight;
       light.setRGB(1, 1, 1).lerp(env.post.skyBottom, 0.2).multiplyScalar(0.26 + 0.86 * env.daylight).lerp(MOONLIT, env.night * 0.85);
       shore.u.uLight.value.copy(light);

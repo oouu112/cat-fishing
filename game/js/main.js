@@ -251,7 +251,7 @@ function developer(what, v) {
   if (what === 'sky' && skies().includes(v)) { lake.changeSky(v, 4); G.skyT = 240; }
   if (what === 'moon') { lake.night = v; env.goToHour(21.5, 1.5); lake.changeSky('clear', 1); G.skyT = 200; }
   if (what === 'sight') {
-    const s = sightById[v], go2 = () => { env.cycle = true; env.tween = null; env.setHour({ firefly: 21.6, meteor: 22.5, owl: 21.6, aurora: 23, geese: 18.3, deer: 17.4 }[v] ?? 11); lake.changeSky('clear', 0.1); G.skyT = 200; lake.sights.start(v); };
+    const s = sightById[v], go2 = () => { env.cycle = true; env.tween = null; env.setHour({ firefly: 21.6, meteor: 22.5, owl: 21.6, aurora: 23, geese: 18.3, deer: 17.4, fireworks: 21.4, glowsea: 23, dolphin: 17.9 }[v] ?? 11); lake.changeSky('clear', 0.1); G.skyT = 200; lake.sights.start(v); };
     ui.open(null);
     if (indoors() || !s.at.includes(place())) travel(s.at.includes(place()) ? place() : s.at[0], go2); else go2();
   }

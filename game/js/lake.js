@@ -301,7 +301,7 @@ export function createLake(canvas, pond, sound) {
       man.arm.rotation.z = 0.2 + pose.arm;
       man.head.rotation.z = Math.sin(t * 0.37) * 0.05 - pose.lean * 0.05;
       cat(t, dt);
-      S.place.update(t, dt, env);
+      S.place.update(t, dt, env, S.sights);
       S.props.update(t, dt, env);
       rl.setRGB(0.85, 0.92, 0.92).multiplyScalar(0.25 + 0.75 * env.daylight);
       S.rip.update(t, rl);

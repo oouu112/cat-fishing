@@ -452,14 +452,25 @@ const PLAN = {
   },
   // 넙치: 바닥에 옆으로 누운 납작한 몸. 두 눈이 한쪽에 몰려 있다
   flat(C, u, v, p, L) {
-    const x = (u + 0.02) / 0.4, y = v / 0.215, r = Math.hypot(x, y * (1 + 0.18 * Math.max(0, -x))), t = (-u - 0.36) / 0.14, w = 0.05 * Math.sin(x * 9 + p);
+    const x = (u - 0.045) / 0.385, y = v / 0.215, r = Math.hypot(x, y * (1 + 0.18 * Math.max(0, -x))), t = (-u - 0.335) / 0.16, w = 0.05 * Math.sin(x * 9 + p);
     if (r < 1) {
-      if (Math.hypot(u - 0.29, v + 0.015) < 1.1 / L || Math.hypot(u - 0.27, v - 0.05) < 1.1 / L) return 0x0c1016;
+      if (Math.hypot(u - 0.33, v + 0.015) < 1.1 / L || Math.hypot(u - 0.31, v - 0.05) < 1.1 / L) return 0x0c1016;
       const q = cloud(u * 17 + 3, v * 17 + 9);
       return q > 0.62 ? C.mark : q < 0.33 ? C.belly : hash(Math.floor(u * L * 0.6), Math.floor(v * L * 0.6)) > 0.93 ? 0xf4e4b8 : mix(C.side, C.back, smooth(0.3, 1, r) * 0.5);
     }
     if (r < 1.3 + w && x > -0.98 && x < 0.86) return (x * 14 + 40) % 1 < 0.34 ? mix(C.fin, C.mark, 0.6) : C.fin;
     return t > 0 && t < 1 && Math.abs(v) < 0.05 + 0.075 * t ? ((v / (0.05 + 0.075 * t) + 1) * 3) % 1 < 0.3 ? mix(C.fin, C.mark, 0.6) : C.fin : -1;
+  },
+  // 바다거북: 앞발을 날개처럼 젓는다
+  turtle(C, u, v, p, L) {
+    const x = (u + 0.02) / 0.3, y = v / 0.235, r = Math.hypot(x, y * (1 + 0.16 * Math.max(0, -x))), s = Math.abs(v), beat = Math.sin(p * 0.45), side = (bx, by, a, len, w) => { const du = u - bx, dv = s - by, along = du * Math.cos(a) + dv * Math.sin(a), off = -du * Math.sin(a) + dv * Math.cos(a), k = along / len; return k > 0 && k < 1 && Math.abs(off + 0.05 * k * k) < w * (1 - k * 0.72) + 0.006; };
+    if (r < 1) {
+      const e = Math.abs(x * 1.9 + 20 - Math.round(x * 1.9 + 20)), rib = Math.abs(y) < 0.36 ? e : Math.abs(((x + 0.27) * 1.9 + 20) % 1 - 0.5);
+      return r > 0.86 ? C.belly : (Math.abs(Math.abs(y) - 0.36) < 0.07 || (Math.abs(y) < 0.36 ? e > 0.42 : rib > 0.43)) ? C.back : mix(C.side, C.belly, cloud(u * 21, v * 21) * 0.4);
+    }
+    if (Math.hypot((u - 0.37) / 0.085, v / 0.062) < 1) return s > 0.03 && u > 0.38 && s * L > 1.1 && s * L < 2.4 ? 0x0c1016 : hash(Math.floor(u * L * 0.5), Math.floor(v * L * 0.5)) > 0.6 ? C.mark : C.fin;
+    if (side(0.17, 0.12, 1.95 - 0.62 * beat, 0.4, 0.07) || side(-0.24, 0.12, 2.55 + 0.2 * beat, 0.16, 0.05)) return hash(Math.floor(u * L * 0.45), Math.floor(v * L * 0.45)) > 0.55 ? C.mark : C.fin;
+    return u < -0.3 && u > -0.38 && s < 0.02 ? C.fin : -1;
   },
   // 개복치: 수면 가까이에서 옆으로 누워 햇볕을 쬔다
   mola(C, u, v, p, L) {
