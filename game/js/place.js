@@ -1,7 +1,7 @@
-// 장소: 땅의 높이와 물 깊이, 장소마다 다른 색. 호수, 산골 계곡, 야자수 해변 가운데 지금 있는 곳을 기억한다.
+// 장소: 땅의 높이와 물 깊이, 장소마다 다른 색. 호수, 산골 계곡, 야자수 해변, 얼음 호수 가운데 지금 있는 곳을 기억한다.
 import * as K from '../vendor/noxe/scenes/kit.js';
 
-const n = K.noise2(31), v1 = K.noise2(404), v2 = K.noise2(91), b1 = K.noise2(1207);
+const n = K.noise2(31), v1 = K.noise2(404), v2 = K.noise2(91), b1 = K.noise2(1207), i1 = K.noise2(2718);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** 호수: 넓고 완만하다 */
@@ -107,7 +107,28 @@ function beachHeight(x, z) {
   return Math.max(-1.3, h);
 }
 
-/** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색), weeds 물풀 무더기, leaf 흩날리는 잎의 색, shine 먼 물이 하늘을 비추는 정도, warm 눈이 오지 않는 따뜻한 곳 */
+// ---------------------------------------------------------------- 얼음 호수
+/** 얼음에 뚫어 둔 낚시 구멍 [x, z, 반지름]. 찌는 이 구멍에만 드리운다 */
+export const HOLES = [[-6.5, 3.7, 0.6], [-3.1, 1.1, 0.62], [-7.2, -2.5, 0.58], [0.3, 4.1, 0.64], [1.7, -2.0, 0.62], [5.0, 1.5, 0.62], [-2.4, -5.3, 0.56], [6.2, -4.7, 0.56], [8.9, 4.0, 0.62]];
+/** 오른쪽에서 얼음 위로 튀어나온 바위곶 [x, z, 크기] */
+export const CRAG = [11.7, -2.9, 1.5];
+/** 얼음 호수: 꽁꽁 언 넓은 물. 왼쪽 뒤는 눈 덮인 숲, 오른쪽 뒤는 빙하가 내려와 닿는 자리다 */
+function iceHeight(x, z) {
+  const wob = (i1(x * 0.19 + 7, z * 0.19 + 3) - 0.5) * 2.2 + (i1(x * 0.55 + 9, z * 0.55) - 0.5) * 1.1 + (i1(x * 1.6, z * 1.6 + 4) - 0.5) * 0.4;
+  const back = -9.6 - z + wob * 0.5 + Math.max(0, -x - 7) * 0.5, front = z - 8 + wob * 0.4 + Math.max(0, Math.abs(x) - 8) * 0.32;
+  const left = -12.1 - x + wob * 0.6, right = x - 12.4 + wob * 0.5, cape = 1.7 - Math.hypot(x + 12.6, (z - 5.4) * 0.8) + wob * 0.12, crag = CRAG[2] - Math.hypot((x - CRAG[0]) * 0.8, (z - CRAG[1]) * 1.05) + wob * 0.2;
+  const d = Math.max(back, front, left, right, cape, crag);
+  if (d < 0) return Math.max((-0.07 + d * 0.23) * (0.55 + 0.75 * i1(x * 0.27 + 31, z * 0.4 + 5)), -1.3);      // 바닥에도 골과 둔덕이 있다
+  const h = 0.04 + Math.min(d, 0.9) * 0.3 + Math.max(0, d - 0.9) * 0.15 + (i1(x * 0.6, z * 0.9 + 3) - 0.5) * 0.2 * K.smoothstep(0.2, 1, d);
+  return h + (0.02 - h) * K.smoothstep(-13.4, -15, z);
+}
+/** 물이 열려 있는 자리인가. 언 호수에서는 구멍과, 물의 주인이 깨고 나온 자리만 */
+export const cracked = [];                                                       // 깨진 자리 [x, z, 반지름]
+export const openAt = (x, z, pad = 0) => !PLACES[now].holes || HOLES.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + pad) || cracked.some(([a, b, r]) => Math.hypot(x - a, (z - b) * 0.8) < r + pad);
+/** 화면에서 보기에 가장 가까운 구멍 */
+export const holeBy = (x, z) => HOLES.reduce((best, h) => (Math.hypot(h[0] - x, (h[1] - z) * 0.45) < Math.hypot(best[0] - x, (best[1] - z) * 0.45) ? h : best));
+
+/** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색), weeds 물풀 무더기, leaf 흩날리는 잎의 색, shine 먼 물이 하늘을 비추는 정도, warm 눈이 오지 않는 따뜻한 곳, cold 비 대신 눈만 오는 추운 곳, holes 얼음에 구멍을 뚫고 낚는 곳 */
 export const PLACES = {
   lake: { name: '호숫가', height: lakeHeight, water: { shallow: '#8fae93', deep: '#2f6a78', foam: '#e4efe6' },
     bed: [0xc2b483, 0xb5b081, 0xa7ac7f, 0x98a881, 0x87a384, 0x769e86, 0x679887, 0x589288, 0x4f8c88, 0x468687, 0x408085, 0x3a7b81, 0x36757e, 0x32707a, 0x2e6b76], weeds: 30, leaf: ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'] },
@@ -115,6 +136,8 @@ export const PLACES = {
     bed: [0xb1b6a4, 0xa7b5a1, 0x9db39f, 0x92b49d, 0x87b79d, 0x79b59b, 0x65ae98, 0x4fa695, 0x439d91, 0x37948c, 0x2f8c88, 0x298582, 0x247d7d, 0x207678, 0x1c6e73], weeds: 7, leaf: ['#ffc6d8', '#f9a0be', '#ffe1ea', '#f48bae'] },
   beach: { name: '야자수 해변', height: beachHeight, water: { shallow: '#c9f3e4', deep: '#1664ae', foam: '#ffffff' },
     bed: [0xf0e2bd, 0xdfe6c4, 0xc4e8cc, 0xa3e6d2, 0x7fdfd2, 0x64d8d2, 0x4dcdd0, 0x3dc1cc, 0x32b4c7, 0x2aa8c1, 0x249cbb, 0x2092b4, 0x1d88ac, 0x1b7fa5, 0x19769d], weeds: 9, leaf: [], shine: 0.2, warm: true },
+  ice: { name: '얼음 호수', height: iceHeight, water: { shallow: '#cfe6ec', deep: '#1c5f86', foam: '#ffffff' },
+    bed: [0xc2dcd4, 0xaad4cf, 0x92cbca, 0x7ac1c4, 0x64b6bd, 0x50aab6, 0x409eae, 0x3492a6, 0x2b879e, 0x267d96, 0x22748f, 0x1f6b87, 0x1c637f, 0x1a5c78, 0x185570], weeds: 12, leaf: [], shine: 0.12, cold: true, holes: true },
 };
 
 let now = 'lake';

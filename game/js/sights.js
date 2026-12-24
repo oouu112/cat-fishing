@@ -2,7 +2,7 @@
 // 하늘과 동물은 풍경(3D) 안에 얇은 판으로 세워서 산과 나무에 가려지고 물에도 비친다.
 import * as THREE from 'three';
 import { ANIMALS } from './sightart.js';
-import { depthAt, height, place, shoreAt } from './place.js';
+import { HOLES, depthAt, height, place, shoreAt } from './place.js';
 import { byId } from './fish.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
@@ -12,18 +12,18 @@ const DAY = (e) => e.daylight > 0.75, NIGHT = (e) => e.night > 0.85, DIM = (e) =
 /** name 이름, hint 아직 못 봤을 때의 귀띔, at 장소, rare 드문 정도(작을수록 드묾), when 나올 수 있는 때 */
 export const SIGHTS = [
   { id: 'rainbow', name: '무지개', hint: '비가 막 그친 낮', at: ['lake', 'valley', 'beach'], rare: 0, when: () => false },
-  { id: 'meteor', name: '별똥별', hint: '구름 없는 밤', at: ['lake', 'valley', 'beach'], rare: 1, when: (e) => NIGHT(e) && CLEAR(e) },
+  { id: 'meteor', name: '별똥별', hint: '구름 없는 밤', at: ['lake', 'valley', 'beach', 'ice'], rare: 1, when: (e) => NIGHT(e) && CLEAR(e) },
   { id: 'geese', name: '기러기 떼', hint: '새벽이나 노을 진 하늘', at: ['lake', 'valley'], rare: 1.1, when: (e) => DIM(e) && DRY(e) },
   { id: 'king', name: '물총새', hint: '낮에 등불 위를 보세요', at: ['lake', 'valley'], rare: 1.2, when: (e) => DAY(e) && DRY(e) },
   { id: 'deer', name: '고라니', hint: '새벽이나 저녁의 물가', at: ['lake', 'valley'], rare: 1.1, when: (e) => (DIM(e) || e.hour < 10 || (e.hour > 16 && e.night < 0.8)) && e.cur.rain < 0.3 },
   { id: 'otter', name: '수달', hint: '물결이 저 혼자 갈라지면', at: ['lake', 'valley'], rare: 0.9, when: () => true },
-  { id: 'school', name: '은빛 물고기 떼', hint: '물속이 반짝일 때', at: ['lake', 'valley', 'beach'], rare: 0.9, when: (e) => e.night < 0.6 },
+  { id: 'school', name: '은빛 물고기 떼', hint: '물속이 반짝일 때', at: ['lake', 'valley', 'beach', 'ice'], rare: 0.9, when: (e) => e.night < 0.6 },
   { id: 'owl', name: '부엉이', by: ['울음소리 녹음 felix.blume · CC0', 'https://freesound.org/people/felix.blume/sounds/612651/'], hint: '밤에 등불 위를 보세요', at: ['lake', 'valley'], rare: 1, when: (e) => NIGHT(e) && e.cur.rain < 0.2 },
   { id: 'firefly', name: '반딧불이', hint: '맑은 밤의 물가 풀숲', at: ['lake', 'valley'], rare: 0, when: () => false },          // 다른 볼거리와 따로 나온다
   { id: 'balloon', name: '열기구', hint: '맑은 낮의 하늘', at: ['lake', 'beach'], rare: 0.9, when: (e) => DAY(e) && CLEAR(e) },
   { id: 'dragonfly', name: '고추잠자리', hint: '볕 좋은 낮의 물 위', at: ['lake'], rare: 1, when: (e) => e.daylight > 0.5 && DRY(e) },
   { id: 'leaves', name: '낙엽비', hint: '숲에 바람이 불 때', at: ['lake'], rare: 0.9, when: (e) => e.night < 0.7 && DRY(e) },
-  { id: 'aurora', name: '오로라', hint: '눈이 그친 깊은 밤', at: ['lake'], rare: 0.35, when: (e) => e.night > 0.95 && e.cur.clouds < 0.35 && (e.snowCover > 0.05 || Math.random() < 0.3) },
+  { id: 'aurora', name: '오로라', hint: '눈이 그친 깊은 밤', at: ['lake', 'ice'], rare: 0.35, when: (e) => e.night > 0.95 && e.cur.clouds < 0.35 && (e.snowCover > 0.05 || Math.random() < 0.3) },
   { id: 'bear', name: '반달가슴곰', hint: '못 뒤의 등성이', at: ['valley'], rare: 0.6, when: (e) => e.night < 0.75 && e.cur.rain < 0.3 },
   { id: 'butterfly', name: '나비 떼', hint: '볕 좋은 낮의 꽃밭', at: ['valley'], rare: 1, when: (e) => DAY(e) && DRY(e) },
   { id: 'dolphin', name: '돌고래', hint: '맑은 날, 산호 띠 너머', at: ['beach'], rare: 1, when: (e) => e.night < 0.6 && DRY(e) },
@@ -33,6 +33,11 @@ export const SIGHTS = [
   { id: 'pelican', name: '펠리컨', hint: '낮에 등불 위를 보세요', at: ['beach'], rare: 1, when: (e) => DAY(e) && DRY(e) },
   { id: 'fireworks', name: '불꽃놀이', hint: '맑은 밤, 방갈로 마을', at: ['beach'], rare: 1, when: (e) => NIGHT(e) && e.cur.rain < 0.1 && e.cur.fog < 0.3 },
   { id: 'glowsea', name: '빛나는 파도', hint: '깊은 밤의 물가', at: ['beach'], rare: 0.8, when: (e) => e.night > 0.95 && e.cur.rain < 0.2 },
+  { id: 'seal', name: '물범', hint: '얼음 구멍을 지켜보면', at: ['ice'], rare: 1, when: (e) => e.night < 0.9 },
+  { id: 'fox', name: '북극여우', hint: '눈 덮인 앞쪽 둑', at: ['ice'], rare: 1, when: (e) => e.night < 0.8 },
+  { id: 'sled', name: '개썰매', hint: '먼 얼음 위를 달려요', at: ['ice'], rare: 0.9, when: (e) => e.daylight > 0.3 && e.cur.fog < 0.4 },
+  { id: 'snowl', name: '흰올빼미', by: ['울음소리 녹음 felix.blume · CC0', 'https://freesound.org/people/felix.blume/sounds/612651/'], hint: '저녁에 등불 위를 보세요', at: ['ice'], rare: 1, when: (e) => e.night > 0.12 && DRY(e) },
+  { id: 'dust', name: '다이아몬드 더스트', hint: '맑고 아주 추운 아침', at: ['ice'], rare: 0.9, when: (e) => e.hour > 6.5 && e.hour < 12 && CLEAR(e) },
   { id: 'petals', name: '꽃보라', hint: '벚나무에 바람이 불 때', at: ['valley'], rare: 0.9, when: (e) => e.night < 0.7 && DRY(e) },
 ];
 export const sightById = Object.fromEntries(SIGHTS.map((s) => [s.id, s]));
@@ -54,7 +59,7 @@ function frame(id, name) {
   return f;
 }
 
-export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }) {
+export function createSights({ env, geo, boards, lampAt, ripple, splash, snow, sound }) {
   const { project, VIEW_W, DOCK } = geo, { board, lit } = boards, lampPos = lampAt || [DOCK.x, DOCK.y + 1, DOCK.z];
   const stand = (b, id, name, ...at) => b.stand(frame(id, name), ...at);
   /** 하늘에 점을 찍어 그리는 큰 판 (가로 전체 × 위쪽 230줄) */
@@ -124,7 +129,7 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
     },
     aurora() {
       const life = 52;
-      return { life, shot: 17, focus: () => [300, 96, 0.5], update(t) { env.sky.aurora = 0.9 * ease(t / 11) * ease((life - t) / 13); }, end() { env.sky.aurora = 0; } };
+      return { life, shot: 17, focus: () => [300, 96, 0.5], update(t) { const ice = place() === 'ice', k = ease(t / 11) * ease((life - t) / 13); env.sky.aurora = ice ? Math.max(env.sky.aurora, 1.35 * k) : 0.9 * k; }, end() { env.sky.aurora = 0; } };        // 언 호수에서는 늘 흐르던 것이 온 하늘로 번진다
     },
     deer() {
       const b = board(), valley = place() === 'valley', z = valley ? -10.9 : 8.2, stop = valley ? 4.4 : 5.4, far = 14.2, v = 0.82, walk = (far - stop) / v, life = walk * 2 + 21;
@@ -188,16 +193,16 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
         lit(b, { floor: 0.1 });
       }, end: b.hide };
     },
-    owl() {
+    owl(kind = 'owl') {
       const b = board({ order: 6 }), [X, Y, Z] = lampPos, A = [X + 10.5, Y + 4.6, Z - 5], T1 = 3.4, life = 30, T6 = life - 3.2, mixV = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k);
       let last = LAMP(), hoot = 1.8;
       sound.fetchOwl?.();                                                        // 날아오는 동안 울음소리를 받아 둔다
       return { life, shot: 6, near: true, focus: () => [last[0], last[1], 3], update(t, dt) {
         const flap = Math.floor(t * 5) % 3 ? 'fly2' : 'fly1';
-        if (t < T1) { const k = ease(t / T1), p = mixV(A, [X, Y + 0.2, Z], k); p[1] -= Math.sin(k * Math.PI) * 1.3; stand(b, 'owl', flap, ...p, true); }
-        else if (t < T6) { const q = t - T1; last = stand(b, 'owl', q % 5.2 < 0.18 ? 'blink' : Math.floor(q / 4) % 2 ? 'side' : 'open', X, Y, Z, Math.floor(q / 8) % 2 === 1); if ((hoot -= dt) < 0) { hoot = Infinity; sound.hoot(); } }      // 내려앉아 한 구절 울고, 쉬었다가 한 번 더 운다
+        if (t < T1) { const k = ease(t / T1), p = mixV(A, [X, Y + 0.2, Z], k); p[1] -= Math.sin(k * Math.PI) * 1.3; stand(b, kind, flap, ...p, true); }
+        else if (t < T6) { const q = t - T1; last = stand(b, kind, q % 5.2 < 0.18 ? 'blink' : Math.floor(q / 4) % 2 ? 'side' : 'open', X, Y, Z, Math.floor(q / 8) % 2 === 1); if ((hoot -= dt) < 0) { hoot = Infinity; sound.hoot(); } }      // 내려앉아 한 구절 울고, 쉬었다가 한 번 더 운다
 
-        else { const k = (t - T6) / (life - T6), p = mixV([X, Y + 0.2, Z], [X - 6, Y + 6, Z - 6], k * k); stand(b, 'owl', flap, ...p, true); }
+        else { const k = (t - T6) / (life - T6), p = mixV([X, Y + 0.2, Z], [X - 6, Y + 6, Z - 6], k * k); stand(b, kind, flap, ...p, true); }
         lit(b, { lamp: 0.55, floor: 0.16 });
       }, end: b.hide };
     },
@@ -259,6 +264,67 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
       }, end() { } };
     },
   };
+  // ---------------------------------------------------------------- 얼음 호수의 볼거리
+  Object.assign(MAKE, {
+    snowl: () => MAKE.owl('snowl'),
+    seal() {
+      const b = board({ order: 4 }), [hx, hz] = pick(HOLES.filter(([x]) => x > -6 && x < 8)), z = hz + 0.16, life = 31;
+      let last = project(hx, 0.3, hz), rip = 0, blew = false;
+      return { life, shot: 7, focus: () => [last[0], last[1] - 5, 3], update(t, dt) {
+        const q = t < 1.2 ? 'peek' : t > life - 1.4 ? 'peek' : (t % 9.5) < 4.2 ? 'up' : (t % 9.5) < 7.2 ? 'look' : 'nod';
+        if (t < 0.4 || t > life - 0.5) { if (t > life - 0.5 && !blew) { blew = true; splash(hx, hz, 0.4); sound.plop(0.4); } b.hide(); return; }
+        if ((rip -= dt) < 0) { rip = 1.9; ripple(hx, hz, 0.4); }
+        last = stand(b, 'seal', q, hx, Math.sin(t * 1.7) * 0.02, z, Math.floor(t / 9.5) % 2 === 1);
+        lit(b, { floor: 0.14 });
+      }, end: b.hide };
+    },
+    fox() {
+      const b = board({ order: 6 }), from = 13.8, stop = 1.6, v = 1.15, walk = (from - stop) / v, life = walk + 24;
+      let last = [420, 330], hit = false;
+      return { life, shot: walk + 3.35, focus: () => [last[0], last[1] - 8, 2], update(t) {
+        let x = stop, z = 8.75, y = 0, pose = 'sit', flip = true;
+        const q = t - walk;
+        if (q < 0) { x = from - v * t; pose = Math.floor(t * 5.4) & 1 ? 'walk1' : 'walk2'; }
+        else if (q < 2.6) pose = 'sniff';                                          // 눈 밑의 소리에 귀를 기울이다가
+        else if (q < 3.05) { const k = (q - 2.6) / 0.45; x = stop - 0.55 * k; y = 0.85 * Math.sin(k * 1.4); pose = 'leap'; }
+        else if (q < 3.5) { const k = (q - 3.05) / 0.45; x = stop - 0.55 - 0.45 * k; y = 0.84 * Math.cos(k * 1.5); pose = 'dive'; }
+        else if (q < 6.4) { x = stop - 1.0; pose = 'stuck'; if (!hit) { hit = true; const [px, py] = project(x, height(x, z), z); snow(px, py); } }      // 코부터 눈에 박힌다
+        else if (q < 11) x = stop - 1.0;
+        else { x = stop - 1.0 - v * (q - 11); pose = Math.floor(t * 5.4) & 1 ? 'walk1' : 'walk2'; }
+        last = stand(b, 'fox', pose, x, height(x, z) + y, z, flip);
+        lit(b, { floor: 0.12 });
+      }, end: b.hide };
+    },
+    sled() {
+      const team = Array.from({ length: 4 }, () => board({ order: 2 })), cart = board({ order: 2 }), life = 24, v = 1.32, left = Math.random() < 0.5, dir = left ? 1 : -1, z = -5.95;
+      let last = [320, 200];
+      return { life, shot: 11, focus: () => [last[0], last[1] - 4, 2], update(t) {
+        const x0 = dir * (-14.6 + v * t);
+        team.forEach((b, i) => { stand(b, 'dog', Math.floor(t * 6.5 + i * 0.7) & 1 ? 'run1' : 'run2', x0 + dir * (1.6 + (i >> 1) * 0.95 + (i & 1) * 0.12), Math.abs(Math.sin(t * 20 + i)) * 0.02, z + (i & 1 ? 0.2 : -0.12), !left); lit(b, { floor: 0.12 }); });
+        last = stand(cart, 'sled', 'go', x0, 0, z, !left);
+        lit(cart, { floor: 0.12 });
+      }, over(g) { // 개들을 잇는 줄
+        const x0 = last[0], y0 = last[1] + 6;
+        g.fillStyle = 'rgba(60,40,30,.7)';
+        for (let i = 0; i < 62; i++) g.fillRect(Math.round(x0 + dir * (10 + i)), Math.round(y0 - 1 + Math.sin(i * 0.1) * 0.6), 1, 1);
+      }, end() { for (const b of [...team, cart]) b.hide(); } };
+    },
+    dust() {
+      const life = 40, bits = Array.from({ length: 260 }, () => ({ x: rnd(0, 640), y: rnd(20, 330), v: rnd(3, 9), p: rnd(0, 9), s: rnd(2, 6) })), sx = 478, sy = 45;
+      return { life, shot: 16, focus: () => [sx + 60, sy + 34, 1], update(t, dt) { this.k = ease(t / 7) * ease((life - t) / 8); for (const m of bits) { m.y += m.v * dt; m.x += Math.sin(m.p + m.y * 0.05) * 5 * dt; if (m.y > 330) { m.y = 10; m.x = rnd(0, 640); } } }, over(g, bright) {
+        const k = (this.k || 0) * bright;
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        const glow = (x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(255,240,200,0)'); g.globalAlpha = a * k; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+        glow(sx, sy, 34, 'rgba(255,248,224,1)', 0.8);
+        for (let y = -38; y < 60; y++) { const a = 0.26 * (1 - Math.abs(y - 6) / 62) * k; if (a > 0) { g.globalAlpha = a; g.fillStyle = '#fff0c8'; g.fillRect(sx - 1, sy + y, 3, 1); } }                    // 해기둥
+        for (const [r, w, a] of [[40, 3, 0.3], [43, 2, 0.14]]) for (let i = 0; i < 380; i++) { const q = (i / 380) * TAU, x = Math.round(sx + Math.cos(q) * r), y = Math.round(sy + Math.sin(q) * r); if (y > 150 || y < 0) continue; g.globalAlpha = a * k * (0.65 + 0.35 * Math.abs(Math.cos(q))); g.fillStyle = r === 40 ? '#ffd9b0' : '#cfe8ff'; g.fillRect(x, y, 1, w > 2 ? 2 : 1); }      // 햇무리
+        for (const s of [-1, 1]) { glow(sx + s * 41, sy, 9, 'rgba(255,214,170,1)', 0.75); glow(sx + s * 44, sy, 6, 'rgba(200,226,255,1)', 0.5); }      // 양옆의 무리해
+        for (const m of bits) { const a = Math.max(0, Math.sin(this_.time * m.s + m.p)) ** 7 * k; if (a < 0.06) continue; g.globalAlpha = a; g.fillStyle = '#ffffff'; g.fillRect(Math.round(m.x), Math.round(m.y), 1, 1); if (a > 0.6) { g.globalAlpha = a * 0.5; g.fillStyle = '#ffeec0'; g.fillRect(Math.round(m.x) - 1, Math.round(m.y), 3, 1); g.fillRect(Math.round(m.x), Math.round(m.y) - 1, 1, 3); } }
+        g.restore();
+      }, end() { } };
+    },
+  });
   // ---------------------------------------------------------------- 바닷가의 볼거리
   Object.assign(MAKE, {
     dolphin() {
@@ -391,7 +457,7 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
       flies.amount = ease(flies.t / 7) * ease((flies.life - flies.t) / 9) * ease((env.night - 0.45) / 0.35) * (1 - Math.min(1, env.cur.rain * 2)) * (1 - env.cur.snow);
       if (!flies.taken && flies.t > 16 && flies.amount > 0.8) { flies.taken = true; const [x, y] = project(DOCK.x + 1.6, 1, DOCK.z - 1); onShot('firefly', [x, y - 8, 1]); }
       if (flies.t >= flies.life) { Object.assign(flies, { life: 0, amount: 0, list: [], wait: rnd(110, 320) }); }
-    } else if (place() !== 'beach' && NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
+    } else if (place() !== 'beach' && place() !== 'ice' && NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
   }
   /** 불빛 하나의 그림: 가운데는 밝고 둘레는 은은하다 (한 번만 만든다) */
   const bulbs = {};

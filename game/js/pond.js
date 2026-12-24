@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { file } from './files.js';
 import { topFish } from './fish.js';
 import { VIEW_W as W, VIEW_H as H, DOCK, project, unproject } from './lake.js';
-import { depthAt, look, place } from './place.js';
+import { HOLES, cracked, depthAt, look, place } from './place.js';
 
-const DEEP = 178, TOP = H - DEEP - 12, ROWS = H - TOP, LAMPS = 6;                 // DEEP: 화면 아래에서 호수 뒤쪽 끝까지 (px), TOP: 여기부터 아래만 칠한다 (위는 땅에 가려 보이지 않는다)
+const DEEP = 178, TOP = H - DEEP - 12, ROWS = H - TOP, LAMPS = 6, GAPS = 12;                 // DEEP: 화면 아래에서 호수 뒤쪽 끝까지 (px), TOP: 여기부터 아래만 칠한다 (위는 땅에 가려 보이지 않는다)
 const SOFT = [[0, 0, 0.17], [-3, 0, 0.09], [3, 0, 0.09], [-6, 1, 0.06], [6, 1, 0.06], [0, -2, 0.09], [0, 2, 0.09], [0, 4, 0.06], [0, -4, 0.05], [2, 2, 0.07], [-2, -2, 0.07]];     // 번진 그림자를 겹쳐 그리는 자리와 짙기
 const SHADE = 0x0b2028;         // 아직 정체를 모르는 히든 물고기의 그림자 색
 const WEED = [0x2c6a4f, 0x3c8054, 0x579655, 0x7bad5c];
@@ -40,6 +40,9 @@ uniform float uPdShine;     // 먼 물에 하늘과 산이 비치는 정도
 uniform int uPdLamps;
 uniform vec4 uPdLamp[${LAMPS}];
 uniform vec3 uPdGlow[${LAMPS}];
+uniform float uPdIce;       // 언 호수인가
+uniform int uPdGaps;
+uniform vec4 uPdGap[${GAPS}]; // 물이 열린 자리: 화면 x, y, 반지름, 깨진 자리면 다시 언 정도 0~1 (낚시 구멍은 -1)
 vec3 pdLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 float pdHash(ivec2 p) {
   uint h = (uint(p.x) * 0x27D4EB2Du) ^ (uint(p.y) * 0x165667B1u);
@@ -101,6 +104,40 @@ vec3 pondAt(ivec2 f) {
   if (uPdNet.g > 0.0005) c += uPdNet * pdNet(vec2(q));
   return mix(c, 0.6 + 0.4 * (1.0 - exp((0.6 - c) / 0.4)), step(vec3(0.6), c));      // 아주 밝은 곳은 눌러 준다
 }
+// 물속 그림 c 위에 얼음을 덮는다. a 는 하늘이 비치지 않는 정도 (눈 1, 맑은 얼음 0)
+vec4 pdFrozen(vec3 c, ivec2 f, float t) {
+  ivec2 q = ivec2(clamp(f.x, 0, ${W - 1}), clamp(${H - 1} - f.y, ${TOP}, ${H - 1}));
+  vec3 m = texelFetch(uBed, q - ivec2(0, ${TOP}) + ivec2(0, ${ROWS * 2}), 0).rgb, lit = uPdAmb + uPdSun * 0.62 + pdLampAt(vec2(q) + 0.5) * 0.7;
+  vec2 p = vec2(q) + 0.5;
+  float dry = m.g;
+  vec3 ice = c * vec3(0.93, 1.02, 1.03) + vec3(0.006, 0.026, 0.032) * lit;               // 맑은 청록빛 얼음
+  ice = mix(ice, vec3(0.55, 0.9, 0.96) * lit * 0.72, m.b * 0.6);                       // 얼음 속으로 비스듬히 갈라진 면
+  ice = mix(ice, vec3(0.9, 0.98, 1.0) * lit * 0.95, m.r * 0.8);                       // 금과 갇힌 공기방울
+  ice = mix(ice, vec3(0.86, 0.92, 1.0) * lit * (0.9 + 0.12 * pdNoise(p / vec2(9.0, 3.0))), m.g);
+  for (int i = 0; i < ${GAPS}; i++) {
+    if (i >= uPdGaps) break;
+    vec4 g = uPdGap[i];
+    vec2 d = (p - g.xy) / vec2(g.z, g.z * 0.342);
+    float e = length(d);
+    if (g.w >= 0.0) e += (pdNoise(p / vec2(11.0, 5.0) + g.xy) - 0.5) * 0.5 + (pdHash(ivec2(floor(p / vec2(6.0, 3.0)))) - 0.5) * 0.16;      // 깨진 자리는 가장자리가 들쭉날쭉하다
+    if (e > 1.12) continue;
+    if (e > 1.0) { ice = vec3(0.9, 0.97, 1.0) * lit; dry = 0.9; continue; }             // 두꺼운 테두리
+    float in2 = length((p - g.xy - vec2(0.0, 3.0)) / vec2(g.z, g.z * 0.342));            // 물은 얼음 두께만큼 아래에 있다
+    if (in2 > 1.0 && d.y < 0.0 && g.w < 0.0) { ice = mix(vec3(0.42, 0.86, 0.94), vec3(0.16, 0.56, 0.7), clamp((d.y + 1.0) * 1.4, 0.0, 1.0)) * lit; dry = 0.8; continue; }
+    float w = pdNoise(p / vec2(7.0, 2.2) + vec2(t * 0.5, t * 0.3));
+    vec3 sea = c * vec3(0.62, 0.72, 0.78) + step(0.7, w) * vec3(0.05, 0.09, 0.1) * lit;
+    dry = 0.35;
+    if (g.w >= 0.0) { // 떠다니는 얼음 조각이 차츰 다시 붙는다
+      vec2 s = p / vec2(13.0, 5.4) + vec2(pdNoise(p / vec2(17.0, 7.0)), pdNoise(p / vec2(17.0, 7.0) + 7.0)) * 0.9;
+      ivec2 k = ivec2(floor(s));
+      vec2 r = abs(fract(s) - 0.5);
+      if (pdHash(k) < 0.3 + g.w * 0.75 && max(r.x, r.y) < 0.4 + 0.1 * g.w) { sea = mix(vec3(0.62, 0.92, 0.98), vec3(0.92, 0.97, 1.0), step(0.0, fract(s).x - 0.42)) * lit * 0.9; dry = 0.8; }
+    }
+    ice = g.w > 0.0 ? mix(sea, ice, smoothstep(0.7, 1.0, g.w)) : sea;
+  }
+  ice /= max(1.0, max(ice.r, max(ice.g, ice.b)));
+  return vec4(ice, clamp(dry + m.r * 0.4, 0.0, 1.0));
+}
 `;
 
 /** 바닥 그림. 못 받으면 깊이에 맞춘 밋밋한 바닥으로 대신한다 */
@@ -125,6 +162,7 @@ export function createPond() {
   bed.generateMipmaps = bed.flipY = false;
   const U = {
     uBed: { value: bed }, uLife: { value: life }, uPdAmb: { value: new THREE.Vector3() }, uPdSun: { value: new THREE.Vector3() }, uPdNet: { value: new THREE.Vector3() }, uPdNetT: { value: 0 }, uPdShine: { value: 0.42 },
+    uPdIce: { value: 0 }, uPdGaps: { value: 0 }, uPdGap: { value: Array.from({ length: GAPS }, () => new THREE.Vector4()) },
     uPdLamps: { value: 0 }, uPdLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uPdGlow: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
   };
 
@@ -205,7 +243,7 @@ export function createPond() {
     render({ t, env, fish, extra = null, giant = null }) {
       const hr = env.hour, night = env.night, clouds = env.cur.clouds;
       const dusk = Math.max(0, 1 - Math.abs(hr - 18.6) / 1.5, 1 - Math.abs(hr - 6.1) / 1.2), dim = 1 - clouds * 0.3;
-      U.uPdShine.value = look().shine ? look().shine + 0.1 * dusk * (1 - night) : 0.42;      // 바다는 노을 때 하늘빛을 더 머금는다
+      U.uPdShine.value = look().shine ? look().shine + 0.1 * dusk * (1 - night) + (look().holes ? 0.16 * night : 0) : 0.42;      // 바다는 노을 때 하늘빛을 더 머금는다
       three(amb, 'amb', dusk, night);
       three(sunC, 'sunC', dusk, night);
       U.uPdAmb.value.set(amb[0] * dim + BOUNCE[0], amb[1] * dim + BOUNCE[1], amb[2] * dim + BOUNCE[2]);
@@ -213,6 +251,13 @@ export function createPond() {
       const netA = one('netA', dusk, night) * (1 - clouds * 0.8);                      // 바닥에 어른거리는 빛 그물
       U.uPdNet.value.fromArray((night > 0.6 ? TIME.night : dusk > 0.5 ? TIME.dusk : TIME.day).net).multiplyScalar(netA > 0.01 ? netA : 0);
       U.uPdNetT.value = (t * 0.09) % 1;
+      U.uPdIce.value = look().holes ? 1 : 0;
+      if (look().holes) { // 낚시 구멍과, 주인이 깨고 나온 자리
+        U.uPdNet.value.multiplyScalar(0.35);
+        const all = [...HOLES.map(([x, z, r]) => [x, z, r, -1]), ...cracked].slice(0, GAPS);
+        U.uPdGaps.value = all.length;
+        all.forEach(([x, z, r, heal], i) => { const [sx, sy] = project(x, 0, z); U.uPdGap.value[i].set(sx, sy, r * 24, heal); });
+      }
 
       lamps = 0;
       px.fill(0);
