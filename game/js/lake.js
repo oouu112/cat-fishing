@@ -98,7 +98,7 @@ export function createLake(canvas, pond, sound) {
   const toLocal = (wx, wz) => [(wx - wz) * Math.SQRT1_2, (wx + wz) * Math.SQRT1_2];
   const wear = { hat: 'straw', cat: 'calico', scarf: false }, shown = new Set();
   const moon = { night: 2, last: 12 };
-  let S = null, onSplash = () => {};         // 지금 보이는 장소, 볼거리가 물을 튀길 때 부를 것
+  let S = null, onSplash = () => {}, onSnow = () => {};         // 지금 보이는 장소, 볼거리가 물을 튀길 때 부를 것
 
   function build(id) {
     setPlace(id);
@@ -174,7 +174,7 @@ export function createLake(canvas, pond, sound) {
     root.traverse((o) => { if (o.userData.plain) o.layers.set(2); });
     for (const o of env.fx.group.children) if (o.isMesh) o.layers.disableAll();   // 엔진의 공 모양 구름은 쓰지 않는다
     const geo = { project, PPU, SE, CE, BOTTOM, VIEW_W, VIEW_H, DOCK }, boards = createBoards({ root, env, geo }), kitty = boards.board({ order: 5 });
-    const sights = createSights({ env, geo, boards, lampAt: place.perch, ripple: (x, z, size) => rip.ring(x, z, env.time, size, 1.9), splash: (x, z, power) => onSplash(x, z, power), sound });
+    const sights = createSights({ env, geo, boards, lampAt: place.perch, ripple: (x, z, size) => rip.ring(x, z, env.time, size, 1.9), splash: (x, z, power) => onSplash(x, z, power), snow: (px, py) => onSnow(px, py), sound });
     return { id, scene, root, place, dock, seat, rip, sparkle, fog, flies, fill, clouds, lights, props, sights, boards, kitty };
   }
 
@@ -263,6 +263,7 @@ export function createLake(canvas, pond, sound) {
     /** 지금 장소의 볼거리 (sights.js) */
     get sights() { return S.sights; },
     set onSplash(f) { onSplash = f; },
+    set onSnow(f) { onSnow = f; },
     /** 살랑바람까지 더한 지금의 바람 */
     get wind() { return shared.uWindStrength.value; },
     /** 꽃잎이 떨어지는 나무들 [화면 x, y, 반지름]. 없는 곳이면 null */

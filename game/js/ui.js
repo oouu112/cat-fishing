@@ -39,6 +39,7 @@ const ART = {
   silver: ['.kk....k....kk.', 'kssk..ksk..kssk', 'kssk..ksk..kssk', '.ksskkssskkssk.', '.ksssssssssssk.', '.kswsssssssssk.', '.ksssssbsssssk.', '.ksbssbbbssbsk.', '.ksssssbsssssk.', '.kgggggggggggk.', '.kkkkkkkkkkkkk.'],
   mini: ['.k..k..k.', 'kykkykkyk', 'kyyyyyyyk', 'kymyryyyk', 'koooooook', '.kkkkkkk.'],
   lake: ['...........', '..v...vv...', '.vvv.vvvv..', 'vvvvvvvvvvv', 'bbbbbbbbbbb', 'bwwbbbbwwbb', 'bbbbbbbbbbb', 'bbbbwwwbbbb', 'bbbbbbbbbbb', '...........', '...........'],
+  ice: ['....w......', '.w..w..w...', '..w.w.w....', '...www.....', 'wwwwwwwww..', '...www.....', '..w.w.w....', '.w..w..w...', '....w......', '...........', '...........'].map((r) => '.' + r.slice(0, 10)),
   beach: ['...........', '..vv..vv...', '.vvvvvvvv..', 'vv.vvcvv.v.', '.v..c..v...', '....c......', '...cc......', 'bbbccbbbbbb', 'bbmccmbbbwb', 'mmmmmmmmbbb', '...........'],
   valley: ['...........', 'vvvvwwwvvvv', 'ddddwbwdddd', 'dgddwwwddgd', 'ddddwbwdddd', 'ddgdwwwdddd', 'ddddwbwdgdd', '.bwwwwwwwb.', 'bbbbbbbbbbb', '..bbbbbbb..', '...........'],
   float: ['wwwwwwwww..', 'wggggggggw.', 'w.......w..', 'w.......w..', 'w...ooooooo', 'w...obbbbbo', 'w...obbbbbo', 'w...ovvvvvo', 'wwwwobbbbbo', '....ooooooo', '...........'],

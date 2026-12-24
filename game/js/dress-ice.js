@@ -170,11 +170,16 @@ export function dress({ root, scene, rand, foliage, instanced, lights, toWorld, 
   for (const [x, z] of [[-7.7, 6.6], [-4.4, 7.35], [-0.9, 7.55]]) { const q = K.mesh(cyl(0.12, 0.14, 0.26, 7), K.glass('#ffc27a', 3.2, '#c6ecf4')); q.position.set(x, height(x, z) + 0.12, z); root.add(q); }
 
   env.snowCover = 0.68;
+  const PINK = new THREE.Color('#ffd0d4'), LILAC = new THREE.Color('#c6b8f4'), ROSE = new THREE.Color('#ffeef4');
   return {
     perch: [px + 0.16, DOCK.y + 0.965, pz],
     far: [...backdrop],
     update(t, dt, E) {
       E.snowCover = Math.min(0.78, Math.max(0.62, E.snowCover));
+      const low = K.smoothstep(16.6, 17.8, E.hour) * (1 - K.smoothstep(19, 20.2, E.hour)) + K.smoothstep(4.8, 5.8, E.hour) * (1 - K.smoothstep(7.2, 8.6, E.hour));
+      E.key.color.lerp(PINK, 0.8 * low);                                                               // 해가 낮으면 눈 덮인 산이 분홍빛으로 물든다
+      E.hemi.color.lerp(LILAC, 0.75 * low);
+      E.post.tint.lerp(ROSE, 0.6 * low);
       E.sky.aurora = 0.46 + 0.16 * Math.sin(t * 0.05) + 0.08 * Math.sin(t * 0.13 + 2);                // 맑은 밤이면 늘 옅은 오로라가 흐른다
     },
   };

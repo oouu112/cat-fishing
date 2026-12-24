@@ -118,7 +118,7 @@ function iceHeight(x, z) {
   const back = -9.6 - z + wob * 0.5 + Math.max(0, -x - 7) * 0.5, front = z - 8 + wob * 0.4 + Math.max(0, Math.abs(x) - 8) * 0.32;
   const left = -12.1 - x + wob * 0.6, right = x - 12.4 + wob * 0.5, cape = 1.7 - Math.hypot(x + 12.6, (z - 5.4) * 0.8) + wob * 0.12, crag = CRAG[2] - Math.hypot((x - CRAG[0]) * 0.8, (z - CRAG[1]) * 1.05) + wob * 0.2;
   const d = Math.max(back, front, left, right, cape, crag);
-  if (d < 0) return Math.max((-0.07 + d * 0.3) * (0.62 + 0.62 * i1(x * 0.3 + 31, z * 0.42 + 5)), -1.3);      // 바닥에도 골과 둔덕이 있다
+  if (d < 0) return Math.max((-0.07 + d * 0.23) * (0.55 + 0.75 * i1(x * 0.27 + 31, z * 0.4 + 5)), -1.3);      // 바닥에도 골과 둔덕이 있다
   const h = 0.04 + Math.min(d, 0.9) * 0.3 + Math.max(0, d - 0.9) * 0.15 + (i1(x * 0.6, z * 0.9 + 3) - 0.5) * 0.2 * K.smoothstep(0.2, 1, d);
   return h + (0.02 - h) * K.smoothstep(-13.4, -15, z);
 }

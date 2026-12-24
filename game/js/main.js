@@ -127,6 +127,7 @@ const underPx = (px, py) => { const [x, z] = unproject(px, py); return beyond(x,
 const lipPx = (px) => { const x = (px - VW / 2) / UNIT; return x > SPILL.x[0] && x < SPILL.x[1] ? project(x, 0, lipAt(x))[1] : null; };
 const settleIn = () => { const crowns = lake.crowns; spray.season(look().leaf, crowns && { crowns, under: underPx, lip: lipPx }); sound.falls(place() === 'valley' && !indoors() ? 1 : 0); sound.inside(indoors(), place()); };
 lake.onSplash = (x, z, power) => splash(x, z, power);
+lake.onSnow = (px, py) => { spray.frost(px, py, 30); sound.plop(0.12); };
 function splash(x, z, power) {
   const [px, py] = project(x, 0, z);
   if (!openAt(x, z, 0.12)) { if (power > 0.55) spray.bubbles(px, py, 3); return; }         // 얼음 밑에서는 물이 튀지 않는다
@@ -259,7 +260,7 @@ function developer(what, v) {
   if (what === 'sky' && skies().includes(v)) { lake.changeSky(v, 4); G.skyT = 240; }
   if (what === 'moon') { lake.night = v; env.goToHour(21.5, 1.5); lake.changeSky('clear', 1); G.skyT = 200; }
   if (what === 'sight') {
-    const s = sightById[v], go2 = () => { env.cycle = true; env.tween = null; env.setHour({ firefly: 21.6, meteor: 22.5, owl: 21.6, aurora: 23, geese: 18.3, deer: 17.4, fireworks: 21.4, glowsea: 23, dolphin: 17.9 }[v] ?? 11); lake.changeSky('clear', 0.1); G.skyT = 200; lake.sights.start(v); };
+    const s = sightById[v], go2 = () => { env.cycle = true; env.tween = null; env.setHour({ firefly: 21.6, meteor: 22.5, owl: 21.6, aurora: 23, geese: 18.3, deer: 17.4, fireworks: 21.4, glowsea: 23, dolphin: 17.9, snowl: 20.5, dust: 8.6 }[v] ?? 11); lake.changeSky('clear', 0.1); G.skyT = 200; lake.sights.start(v); };
     ui.open(null);
     if (indoors() || !s.at.includes(place())) travel(s.at.includes(place()) ? place() : s.at[0], go2); else go2();
   }

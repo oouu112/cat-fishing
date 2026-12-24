@@ -37,7 +37,7 @@ function duck(small) {
 export const MAKE = {
   // 파라솔과 나무 침대 둘
   parasol({ height }) {
-    const g = new THREE.Group(), [x, z] = at({ lake: [1.5, 8.55], valley: [-0.5, 9.0], beach: [-0.4, 7.85] }), b = builder(), R = 0.78, H = 1.12, c1 = new THREE.Color('#ffce4a'), c2 = new THREE.Color('#fffaf0');
+    const g = new THREE.Group(), [x, z] = at({ lake: [1.5, 8.55], valley: [-0.5, 9.0], beach: [-0.4, 7.85], ice: [3.0, 8.75] }), b = builder(), R = 0.78, H = 1.12, c1 = new THREE.Color('#ffce4a'), c2 = new THREE.Color('#fffaf0');
     for (let i = 0; i < 16; i++) {
       const p = (j, r, y) => V(Math.cos((j / 16) * 6.283) * r, y, Math.sin((j / 16) * 6.283) * r), tip = V(0, H + 0.22, 0), m0 = p(i, R * 0.55, H + 0.1), m1 = p(i + 1, R * 0.55, H + 0.1), e0 = p(i, R, H - 0.08), e1 = p(i + 1, R, H - 0.08), n = p(i + 0.5, 0.7, 0.72).normalize(), c = Math.floor(i / 2) % 2 ? c1 : c2;
       b.both(tip, m1, m0, n, c); b.both(m0, m1, e0, n, c); b.both(m1, e1, e0, n, c); b.both(e0, e1, p(i + 0.5, R * 1.01, H - 0.17), n, c.clone().multiplyScalar(0.82));
@@ -57,7 +57,7 @@ export const MAKE = {
   },
   // 가오리연: 땅에 박은 얼레에서 하늘 높이
   kite({ height }) {
-    const g = new THREE.Group(), [x, z] = at({ lake: [9.2, 8.7], valley: [2.9, 9.2], beach: [2.75, 7.8] }), y = height(x, z), kite = new THREE.Group(), b = builder(), n = V(0, 0.3, 1).normalize(), red = new THREE.Color('#ee5a48'), blue = new THREE.Color('#3f8fd8'), white = new THREE.Color('#fffaf0'), T = V(0, 0.62, 0), L = V(-0.46, 0, 0), R = V(0.46, 0, 0), D = V(0, -0.5, 0), M = V(0, 0.08, 0.03);
+    const g = new THREE.Group(), [x, z] = at({ lake: [9.2, 8.7], valley: [2.9, 9.2], beach: [2.75, 7.8], ice: [7.6, 8.7] }), y = height(x, z), kite = new THREE.Group(), b = builder(), n = V(0, 0.3, 1).normalize(), red = new THREE.Color('#ee5a48'), blue = new THREE.Color('#3f8fd8'), white = new THREE.Color('#fffaf0'), T = V(0, 0.62, 0), L = V(-0.46, 0, 0), R = V(0.46, 0, 0), D = V(0, -0.5, 0), M = V(0, 0.08, 0.03);
     b.both(T, L, M, n, red); b.both(T, M, R, n, blue); b.both(L, D, M, n, blue); b.both(M, D, R, n, red); b.both(V(-0.13, 0.2, 0.04), V(0.13, 0.2, 0.04), V(0, 0.02, 0.05), n, white);
     kite.add(painted(b.done(), 0));
     const tail = Array.from({ length: 11 }, (_, i) => { const q = K.mesh(box(0.1, 0.13, 0.02), toon(['#ffd35e', '#fffaf0', '#ff8f9f'][i % 3], { noise: 0 }), { cast: false }); g.add(q); return q; }), S = 26, line = new THREE.BufferGeometry(), P = new Float32Array(S * 6 * 3);
@@ -80,7 +80,7 @@ export const MAKE = {
   },
   // 홍학 튜브
   flamingo({ rip }) {
-    const g = new THREE.Group(), [cx, cz] = at({ lake: [4.4, 4.9], valley: [1.2, 4.2], beach: [2.4, 4.6] }), pink = '#ff86ae', deep = '#f0608f', ring = new THREE.TorusGeometry(0.34, 0.135, 8, 18).rotateX(Math.PI / 2), neck = [[0.34, 0.1], [0.5, 0.36], [0.46, 0.62], [0.58, 0.78]].map(([x, y]) => V(x, y, 0));
+    const g = new THREE.Group(), [cx, cz] = at({ lake: [4.4, 4.9], valley: [1.2, 4.2], beach: [2.4, 4.6], ice: [5.6, 5.6] }), pink = '#ff86ae', deep = '#f0608f', ring = new THREE.TorusGeometry(0.34, 0.135, 8, 18).rotateX(Math.PI / 2), neck = [[0.34, 0.1], [0.5, 0.36], [0.46, 0.62], [0.58, 0.78]].map(([x, y]) => V(x, y, 0));
     const parts = [part(ring, pink, 0, 0.08)];
     for (let i = 0; i < 3; i++) parts.push(C.limb(neck[i], neck[i + 1], 0.085 - i * 0.008, 0.077 - i * 0.008, i % 2 ? pink : '#ff94b8', 7));
     parts.push(part(ball(0.115, 1.15, 1, 0.95), pink, 0.62, 0.8), part(ball(0.06, 1.5, 0.75, 0.8), '#fff2e6', 0.74, 0.75), part(ball(0.045, 1.2, 0.8, 0.8), '#2a2430', 0.82, 0.71), part(ball(0.022), '#1a1620', 0.66, 0.84, 0.095));
@@ -92,7 +92,7 @@ export const MAKE = {
   },
   // 꽃수레
   cart({ height }) {
-    const g = new THREE.Group(), [x, z] = at({ lake: [3.8, 8.75], valley: [1.05, 9.15], beach: [-7.55, 7.7] }), rand = K.rng(62), parts = [], wood = ['#b98a58', '#a97a4a', '#c89a68'];
+    const g = new THREE.Group(), [x, z] = at({ lake: [3.8, 8.75], valley: [1.05, 9.15], beach: [-7.55, 7.7], ice: [-2.6, 8.85] }), rand = K.rng(62), parts = [], wood = ['#b98a58', '#a97a4a', '#c89a68'];
     for (let i = 0; i < 6; i++) parts.push(part(box(0.165, 0.045, 0.52), wood[i % 3], -0.42 + i * 0.17, 0.33));
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) parts.push(part(box(1.04, 0.085, 0.035), wood[(i + 1) % 3], 0, 0.42 + i * 0.1, s * 0.255));
     for (const s of [-1, 1]) parts.push(part(box(0.04, 0.2, 0.5), wood[0], s * 0.51, 0.46), C.limb(V(0.48, 0.36, s * 0.2), V(1.02, 0.5, s * 0.16), 0.022, 0.018, '#8a6238', 5));
@@ -106,7 +106,7 @@ export const MAKE = {
   },
   // 해먹: 두 기둥 사이에 걸린 그물침대
   hammock({ height }) {
-    const g = new THREE.Group(), swing = new THREE.Group(), [x, z] = at({ lake: [6.5, 8.6], valley: [-11.4, 8.35], beach: [9.15, -3.95] }), b = builder(), tones = ['#fff6e2', '#ff8f7a', '#fff6e2', '#58b8b0'].map((c) => new THREE.Color(c)), W = 1.75, sag = (u) => -0.42 * (1 - (2 * u - 1) ** 2);
+    const g = new THREE.Group(), swing = new THREE.Group(), [x, z] = at({ lake: [6.5, 8.6], valley: [-11.4, 8.35], beach: [9.15, -3.95], ice: [0.4, 8.9] }), b = builder(), tones = ['#fff6e2', '#ff8f7a', '#fff6e2', '#58b8b0'].map((c) => new THREE.Color(c)), W = 1.75, sag = (u) => -0.42 * (1 - (2 * u - 1) ** 2);
     for (const s of [-1, 1]) g.add(solid([C.limb(V(s * (W / 2 + 0.24), -0.05, 0), V(s * (W / 2 + 0.16), 1.06, 0), 0.05, 0.042, '#8a6442', 6), part(cyl(0.056, 0.056, 0.05, 7), '#e8d8b4', s * (W / 2 + 0.172), 0.96)]));
     for (let i = 0; i < 20; i++) for (let j = 0; j < 4; j++) { const p = (u, v) => V((u - 0.5) * W, sag(u) + 0.13 * (2 * v - 1) ** 2 * (0.3 + 0.7 * Math.sin(u * Math.PI)), (v - 0.5) * 0.62 * Math.max(0.12, Math.sin(u * Math.PI) ** 0.55)), u0 = i / 20, u1 = (i + 1) / 20, v0 = j / 4, v1 = (j + 1) / 4, n = V((0.5 - u0) * 0.8, 1, 0).normalize(), c = tones[Math.floor(i / 2) % 4]; b.both(p(u0, v0), p(u0, v1), p(u1, v0), n, c); b.both(p(u0, v1), p(u1, v1), p(u1, v0), n, c); }
     swing.add(painted(b.done(), 0.05), solid([C.limb(V(-W / 2 - 0.17, 0.02, 0), V(-W / 2, 0, 0), 0.012, 0.012, '#e8dcc0', 4), C.limb(V(W / 2 + 0.17, 0.02, 0), V(W / 2, 0, 0), 0.012, 0.012, '#e8dcc0', 4), part(ball(0.15, 1.3, 0.55, 0.9), '#ffe08a', -0.46, -0.2)]));
@@ -117,7 +117,7 @@ export const MAKE = {
   },
   // 꼬마 돛단배
   sloop({ rip }) {
-    const g = new THREE.Group(), boat = new THREE.Group(), b = builder(), up = V(0, 1, 0), white = new THREE.Color('#ffffff').multiplyScalar(1.12), red = new THREE.Color('#ee6a4c'), [cx, cz] = at({ lake: [1.6, -3.4], valley: [0.4, -3.6], beach: [2.2, -4.4] }), hull = new THREE.BoxGeometry(0.92, 0.17, 0.28, 8, 1, 1), p = hull.attributes.position;
+    const g = new THREE.Group(), boat = new THREE.Group(), b = builder(), up = V(0, 1, 0), white = new THREE.Color('#ffffff').multiplyScalar(1.12), red = new THREE.Color('#ee6a4c'), [cx, cz] = at({ lake: [1.6, -3.4], valley: [0.4, -3.6], beach: [2.2, -4.4], ice: [1.8, -4.3] }), hull = new THREE.BoxGeometry(0.92, 0.17, 0.28, 8, 1, 1), p = hull.attributes.position;
     for (let i = 0; i < p.count; i++) { const t = Math.abs(p.getX(i)) / 0.46; p.setZ(i, p.getZ(i) * (1 - t * t * 0.82) * (p.getY(i) < 0 ? 0.6 : 1)); if (p.getY(i) < 0) p.setX(i, p.getX(i) * 0.8); }
     for (let i = 0; i < 6; i++) { const y0 = 0.2 + i * 0.165, y1 = y0 + 0.165, w = (y) => 0.56 * (1 - (y - 0.2) / 0.99), c = i % 2 ? red : white; b.both(V(0.03, y0, 0), V(-w(y0), y0, 0.05), V(0.03, y1, 0), up, c); b.both(V(-w(y0), y0, 0.05), V(-w(y1), y1, 0.05), V(0.03, y1, 0), up, c); }
     b.both(V(0.07, 0.18, 0), V(0.46, 0.17, 0), V(0.05, 0.98, 0), up, white);
@@ -135,7 +135,7 @@ export const MAKE = {
   },
   // 꼬마 등대: 밤이면 불빛이 천천히 돈다
   beacon() {
-    const g = new THREE.Group(), [x, z] = at({ lake: [11.0, 3.2], valley: [10.6, -2.2], beach: [6.6, -8.7] }), rand = K.rng(88), parts = [], tones = ['#e2523c', '#fdf8ec'];
+    const g = new THREE.Group(), [x, z] = at({ lake: [11.0, 3.2], valley: [10.6, -2.2], beach: [6.6, -8.7], ice: [10.4, -4.4] }), rand = K.rng(88), parts = [], tones = ['#e2523c', '#fdf8ec'];
     for (let i = 0; i < 5; i++) { const q = K.rockGeometry(rand, 0.42 - i * 0.03, ['#8d8a86', '#a39d95', '#7d7a78'][i % 3]); q.translate(Math.cos(i * 1.3) * 0.34, -0.02, Math.sin(i * 1.3) * 0.26); parts.push(q); }
     g.add(painted(K.merge(parts), 0.2));
     const tower = [];
@@ -158,7 +158,7 @@ export const MAKE = {
   },
   // 풍차
   mill({ height }) {
-    const g = new THREE.Group(), [x, z, float] = at({ lake: [-2.7, -10.25], valley: [3.0, -9.75], beach: [0.7, -8.0, 1] }), wheel = new THREE.Group(), body = [];
+    const g = new THREE.Group(), [x, z, float] = at({ lake: [-2.7, -10.25], valley: [3.0, -9.75], beach: [0.7, -8.0, 1], ice: [-6.1, -10.4] }), wheel = new THREE.Group(), body = [];
     if (float) { const rand = K.rng(91), parts = []; for (let i = 0; i < 7; i++) { const q = K.rockGeometry(rand, 0.36, ['#b8b0a0', '#a39d90', '#c9c2b0'][i % 3]); q.translate(Math.cos(i * 0.9) * 0.46, -0.05, Math.sin(i * 0.9) * 0.34); parts.push(q); } g.add(painted(K.merge(parts), 0.2), solid([part(cyl(0.62, 0.66, 0.12, 12), '#d8cdb4', 0, 0.12)])); }
     for (let i = 0; i < 5; i++) body.push(part(cyl(0.46 - (i + 1) * 0.045, 0.46 - i * 0.045, 0.3, 10), i % 2 ? '#f4ead4' : '#fbf5e6', 0, 0.3 + i * 0.3));
     body.push(part(new THREE.ConeGeometry(0.34, 0.36, 10), '#c8583c', 0, 1.83), part(box(0.22, 0.34, 0.04), '#7a5236', 0, 0.32, 0.44), part(box(0.05, 0.05, 0.2), '#6a4a34', 0, 1.42, 0.32), part(cyl(0.5, 0.5, 0.04, 12), '#c9a878', 0, 0.76));
