@@ -1,0 +1,6 @@
+물고기 그림의 비늘 결과 살갗 얼룩은 아래 모델의 그림을 재어서 만들었다. (모델 자체는 게임에 들어 있지 않다)
+
+BarramundiFish - Khronos Group glTF Sample Assets
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish
+(c) 2017, Public. Microsoft for Everything. CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
