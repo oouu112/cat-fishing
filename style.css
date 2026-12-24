@@ -1,5 +1,5 @@
 /* 게임에 나오는 글자만 담은 작은 글꼴을 먼저 쓰고, 거기 없는 글자가 있을 때만 온전한 글꼴을 받는다 */
-@font-face { font-family: 'Galmuri11'; src: url(vendor/galmuri/Galmuri11-game.woff2?v=8ac23b62) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Galmuri11'; src: url(vendor/galmuri/Galmuri11-game.woff2?v=d61eb2da) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Galmuri11 Full'; src: url(vendor/galmuri/Galmuri11.woff2) format('woff2'); font-display: swap; }
 /* --s : 그림의 점 하나가 화면에서 차지하는 크기. main.js 가 창 크기에 맞춰 정한다. */
 :root {
@@ -162,8 +162,35 @@ body:has(#invite) #hint { visibility: hidden; }      /* 쪽지가 떠 있는 동
 #trip .grid button { grid-template-rows: calc(var(--s) * 94) auto; }
 #trip .box { display: grid; place-items: center; }
 /* 비단잉어: 드문 정도, 알, 짝 */
-.stars { display: inline-flex; gap: calc(var(--s) * 4); margin-left: calc(var(--s) * 9); vertical-align: calc(var(--s) * 3); }
-.stars i { width: calc(var(--s) * 3); height: calc(var(--s) * 3); background: #d9962a; box-shadow: 0 calc(var(--s) * -2) 0 calc(var(--s) * -1) #d9962a, 0 calc(var(--s) * 2) 0 calc(var(--s) * -1) #d9962a, calc(var(--s) * -2) 0 0 calc(var(--s) * -1) #d9962a, calc(var(--s) * 2) 0 0 calc(var(--s) * -1) #d9962a; }
+/* 희귀도 등급: 이름표와, 칸 아래에 두르는 같은 색 띠 */
+.g1 { --g: #8b8170; } .g2 { --g: #5f8a4a; } .g3 { --g: #3b7cb4; } .g4 { --g: #8c57b6; } .g5 { --g: #cf8618; }
+.grade { display: inline-block; padding: calc(var(--s) * 2) calc(var(--s) * 5) calc(var(--s) * 3); background: var(--g); color: #fffaf0; font: 400 calc(var(--s) * 11)/1 'Galmuri11', 'Galmuri11 Full', sans-serif; letter-spacing: 0; white-space: nowrap; }
+.pic > .grade { position: absolute; left: 0; top: 0; }
+#card .pic, .panel .page .pic, .paper .pic { position: relative; }
+.tier { position: relative; }
+.tier::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--s) * 3); background: var(--g); }
+.none.tier::after { opacity: .6; }
+.panel .grid .tier.sel::after { left: calc(var(--s) * 2); right: calc(var(--s) * 2); bottom: calc(var(--s) * 2); }
+.koi-one .grade, .toast .grade { margin-left: calc(var(--s) * 6); vertical-align: calc(var(--s) * 1); }
+.panel h2 small { margin-left: calc(var(--s) * 8); font-size: calc(var(--s) * 12); color: #6d5a40; font-variant-numeric: tabular-nums; }
+/* 낚시 기록장 */
+.panel .page.diary { justify-content: center; gap: calc(var(--s) * 3); }
+.grades { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(var(--s) * 6) calc(var(--s) * 7); width: calc(var(--s) * 196); margin: calc(var(--s) * 9) 0 calc(var(--s) * 8); font-variant-numeric: tabular-nums; }
+.grades .bar { height: calc(var(--s) * 9); background: var(--paper); }
+.grades .bar i { display: block; height: 100%; background: var(--g); }
+.grades > span:last-child, .grades .bar + span { text-align: right; color: #6d5a40; }
+.panel .won { display: flex; align-items: center; justify-content: center; gap: calc(var(--s) * 5); margin-bottom: calc(var(--s) * 6); font-variant-numeric: tabular-nums; }
+.panel .won canvas:not(:first-child) { margin-left: calc(var(--s) * 9); }
+#book .rows { padding: calc(var(--s) * 7) calc(var(--s) * 10) calc(var(--s) * 10); display: grid; align-content: start; gap: calc(var(--s) * 4); min-height: 0; }
+#book .rows button { display: flex; align-items: center; gap: calc(var(--s) * 8); height: calc(var(--s) * 48); padding: 0 calc(var(--s) * 6) 0 calc(var(--s) * 8); background: var(--paper-2); text-align: left; overflow: hidden; }
+#book .rows button:hover { background: #d8c08f; }
+#book .rows .side::after { right: auto; top: 0; height: auto; width: calc(var(--s) * 4); }
+#book .rows .pic { width: calc(var(--s) * 60); flex: none; display: grid; place-items: center; }
+#book .rows b, #book .rows span { display: block; font-weight: 400; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#book .rows span { font-size: calc(var(--s) * 11); color: #6d5a40; }
+#book .rows b .crown { display: inline-block; margin-left: calc(var(--s) * 5); }
+#book .rows b i { margin-left: calc(var(--s) * 6); font-style: normal; font-size: calc(var(--s) * 11); color: var(--red); }
+#book .rows .empty { padding: calc(var(--s) * 40) 0; text-align: center; color: #6d5a40; }
 .mix { display: flex; align-items: center; justify-content: center; gap: calc(var(--s) * 7); }
 .mix > b { font-weight: 400; font-size: calc(var(--s) * 18); color: #a08a62; }
 .panel .page .mix .ask { width: calc(var(--s) * 78); font-size: calc(var(--s) * 34); }
@@ -184,7 +211,6 @@ body:has(#invite) #hint { visibility: hidden; }      /* 쪽지가 떠 있는 동
 .koi-one .say { flex: 1 1 auto; min-width: 0; line-height: 1.35; }
 .koi-one .say b { font-weight: 400; font-size: calc(var(--s) * 14); color: var(--ink); }
 .koi-one .say p { color: #6d5a40; white-space: nowrap; }
-.koi-one .stars { margin-left: calc(var(--s) * 7); vertical-align: calc(var(--s) * 2); }
 .koi-one .len { margin-left: calc(var(--s) * 9); font-variant-numeric: tabular-nums; }
 .koi-one .acts { display: grid; grid-template-columns: auto auto; gap: calc(var(--s) * 3); }
 .koi-one .act { min-width: 0; min-height: 0; margin: 0; padding: calc(var(--s) * 3) calc(var(--s) * 8) calc(var(--s) * 4); white-space: nowrap; font-size: calc(var(--s) * 11); }
