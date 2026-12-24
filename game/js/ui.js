@@ -5,7 +5,8 @@ import { CATS } from './catart.js';
 import { KINDS, kindById, kindOf, koiName, koiSide } from './koi.js';
 import { LORDS, TIRED, TRACES, lordById } from './lord.js';
 import { lordPicture, takbon, takbonSmall, tracePicture } from './print.js';
-import { BOX, SEATS, aboutKoi, brewing, canMove, cmOf, isGrown, koiAt, koiBy, moveKoi, ripe, scene, starsOf, togglePair, wayTo } from './breed.js';
+import { GOLDS } from './gold.js';
+import { BOX, SEATS, aboutKoi, bookOf, brewing, canMove, cmOf, homeOf, isGrown, koiAt, koiBy, moveKoi, placeOf, ripe, scene, starsOf, tagOf, tameIn, togglePair, wayTo } from './breed.js';
 import { HOMES, HOME_W, HOME_H, fitsHome, createHome } from './home.js';
 import { TABS, ITEMS, itemById, GROUPS, countOf, owned, inUse, blocked, buy, toggle, moveFish } from './shop.js';
 import { BASKET, peekBasket, photoOf, span } from './idle.js';
@@ -183,7 +184,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   const button = (cls, fn, ...kids) => { const b = el('button', cls, ...kids); b.type = 'button'; b.addEventListener('click', fn); return b; };
   const bPhase = btn('시간 넘기기', onPhase), bSky = btn('날씨 바꾸기', onWeather);
   btn('물고기 도감', () => (now ? ui.open('book') : ui.dex()), 'book');
-  const bHome = btn('내 물고기', () => ui.open('home'), 'home');
+  const bHome = btn('내 물고기', () => { const at = now !== 'home' && [save.home, 'bowl', 'yard'].find((h) => save.own[h] && bookOf(save, h) && ripe(bookOf(save, h))); if (at) { save.home = at; koiSel = 0; boxed = false; } ui.open('home'); }, 'home');      // 깨어날 알이 있는 집부터
   btn('상점', () => ui.open('shop'), 'shop');
   const bTrip = btn('다른 곳으로 가기', () => ui.open('trip'), 'trip'), bAuto = btn('저절로 낚시', onAuto, 'auto'), bMusic = btn('음악', () => onSound('music')), bSound = btn('배경소리', () => onSound('nature')), bTint = btn('투명도 설정', () => ui.tint(), 'tint'), bFloat = btn('작은 창으로 띄우기', onFloat, 'float'), bWord = el('span', '', '위젯');
   bFloat.append(bWord);                                                           // 그림만으로는 알기 어려우니 글자도 적는다
@@ -212,12 +213,12 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   /** 목록을 다시 그려도 보던 자리를 지킨다. 도감에서 다른 쪽으로 넘기면 맨 위부터 */
   const refill = (box, ...kids) => { const page = box === panels.book ? leaf : '', old = (box.dataset.leaf || '') === page ? box.querySelector('.scroll')?.scrollTop || 0 : 0; box.dataset.leaf = page; box.replaceChildren(...kids); const s = box.querySelector('.scroll'); if (s) s.scrollTop = old; };
   let under = null, boxed = false;                                                // 도감 밑에 펴 둔 집, 보관함을 보고 있는가
-  let sel = SPECIES[0].id, leaf = 'fish', kindSel = 'redwhite', koiSel = 0, lordSel = 'meok', slot = -1, seenSel = SIGHTS[0].id, hintText = '', now = null, tab = 'go', pailShown = -1, dev = { id: SPECIES[0].id, size: 0, more: false }, pick = { go: 'bowl', prop: 'pinwheel', bob: 'acorn', hat: 'beanie', cat: 'cheese' }, coinsShown = -1, eggsShown = 0, wide = 0;
+  let sel = SPECIES[0].id, leaf = 'fish', kindSel = save.own.yard ? 'redwhite' : 'gpetal', koiSel = 0, lordSel = 'meok', slot = -1, seenSel = SIGHTS[0].id, hintText = '', now = null, tab = 'go', pailShown = -1, dev = { id: SPECIES[0].id, size: 0, more: false }, pick = { go: 'bowl', prop: 'pinwheel', bob: 'acorn', hat: 'beanie', cat: 'cheese' }, coinsShown = -1, eggsShown = 0, wide = 0;
 
   // ---------------------------------------------------------------- 물고기 도감
   const bookTabs = () => {
     const t = el('div', 'tabs'), fish = SPECIES.filter((s) => save.log[s.id]).length, seen = SIGHTS.filter((s) => save.sights[s.id]).length;
-    for (const [k, label, n, all] of [['fish', '물고기', fish, SPECIES.length], ['koi', '코이', Object.keys(save.koi.kinds).length, KINDS.length], ['lord', '주인', LORDS.filter((l) => save.lord[l.id].n).length, LORDS.length], ['sight', '풍경', seen, SIGHTS.length], ['diary', '기록', 0, 0]]) t.append(button(leaf === k ? 'on' : '', () => { leaf = k; drawBook(); }, leaf === k && all ? `${label} ${n}/${all}` : label));
+    for (const [k, label, n, all] of [['fish', '물고기', fish, SPECIES.length], ['koi', '무늬', Object.keys(save.koi.kinds).length + Object.keys(save.gold.kinds).length, KINDS.length + GOLDS.length], ['lord', '주인', LORDS.filter((l) => save.lord[l.id].n).length, LORDS.length], ['sight', '풍경', seen, SIGHTS.length], ['diary', '기록', 0, 0]]) t.append(button(leaf === k ? 'on' : '', () => { leaf = k; drawBook(); }, leaf === k && all ? `${label} ${n}/${all}` : label));
     return t;
   };
   function drawBook() {
@@ -284,7 +285,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     if (big) page.append(el('p', 'count', `가장 큰 물고기 ${big.name} ${save.log[big.id].best.toFixed(1)}cm`));
     const list = el('div', 'rows scroll');
     for (const [id, cm, t, p, c, first, genes] of save.diary) {
-      const sp = byId[id], lord = lordById[id], koi = id === 'koi', name = koi ? koiName(genes) : (sp || lord).name;
+      const sp = byId[id], lord = lordById[id], koi = !!genes, name = koi ? koiName(genes) : (sp || lord).name;
       const b = button('tier side g' + (koi ? kindById[kindOf(genes)]?.star || 1 : lord ? 5 : gradeOf(sp)), () => { if (koi) { kindSel = kindOf(genes); leaf = 'koi'; } else if (lord) { lordSel = id; slot = -1; leaf = 'lord'; } else { sel = id; leaf = 'fish'; } drawBook(); },
         el('div', 'pic', koi ? fine(koiSide(genes, 'mini')) : lord ? fine(lordPicture(id, TRACES, 'small')) : fine(fishPicture(id, 'small'))), el('div', '', el('b', '', name, c ? crown(c) : '', first ? el('i', '', '처음') : ''), el('span', '', `${cm.toFixed(1)}cm · ${PLACES[p]?.name || '호숫가'}`), el('span', '', timeOf(t))));
       list.append(b);
@@ -292,18 +293,22 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     if (!save.diary.length) list.append(el('p', 'empty', '이제부터 잡은 물고기가', el('br'), '여기에 차곡차곡 적혀요'));
     refill(panels.book, page, el('div', 'side', bookTabs(), list), closer('도감'));
   }
-  // ---------------------------------------------------------------- 코이 도감: 태어난 무늬들
+  // ---------------------------------------------------------------- 무늬 도감: 비단잉어와 금붕어에게서 태어난 무늬들
   function drawKinds() {
-    const k = kindById[kindSel], met = save.koi.kinds, rec = met[k.id];
+    const k = kindById[kindSel], met = { ...save.koi.kinds, ...save.gold.kinds }, rec = met[k.id], book = GOLDS.includes(k) ? save.gold : save.koi;
     const recipe = () => (k.from ? el('div', 'mix', ...k.from.flatMap((id, i) => [i ? el('b', '', '+') : '', met[id] ? fine(koiSide(met[id].g, 'mid')) : el('b', 'ask', '?')])) : el('b', 'ask', '?'));          // 아직 못 본 무늬는 어떤 둘을 짝지으면 되는지 보여 준다
     const pic = el('div', 'pic' + (rec && k.star > 3 ? ' glow gold' : ''), rec ? fine(koiSide(rec.g, 'big')) : recipe()), page = el('div', 'page', pic, el('h2', '', rec ? k.name : '???'));
     pic.append(gradeTag(k.star));
     if (rec) page.append(el('p', 'count', k.note));
-    page.append(el('p', 'count', wayTo(save.koi, k)));
+    page.append(el('p', 'count', wayTo(book, k)));
     if (rec) page.append(el('p', 'count', `${rec.n}마리 만났어요`));
     const grid = el('div', 'grid scroll');
-    for (const q of KINDS) { const got = save.koi.kinds[q.id], b = button(`${got ? '' : 'none'} tier g${q.star}${q.id === k.id ? ' sel' : ''}`, () => { kindSel = q.id; drawBook(); }, got ? fine(koiSide(got.g, 'mini')) : el('b', '', '?')); b.setAttribute('aria-label', got ? q.name : '아직 못 본 무늬'); grid.append(b); }
+    const books = [['비단잉어', KINDS, save.koi.kinds], ['금붕어', GOLDS, save.gold.kinds]];
+    // 연못을 들이기 전에는 금붕어부터
+    for (const [title, list, mine] of save.own.yard ? books : books.reverse()) { grid.append(el('h3', '', title, el('small', '', `${Object.keys(mine).length} / ${list.length}`))); for (const q of list) { const got = mine[q.id], b = button(`${got ? '' : 'none'} tier g${q.star}${q.id === k.id ? ' sel' : ''}`, () => { kindSel = q.id; drawBook(); }, got ? fine(koiSide(got.g, 'mini')) : el('b', '', '?')); b.setAttribute('aria-label', got ? q.name : '아직 못 본 무늬'); grid.append(b); } }
     refill(panels.book, page, el('div', 'side', bookTabs(), grid), closer('도감'));
+    const a = grid.querySelector('.sel')?.getBoundingClientRect(), b = grid.getBoundingClientRect();       // 고른 무늬가 가려져 있으면 보이게
+    if (a && (a.top < b.top - 1 || a.bottom > b.bottom + 1)) grid.scrollTop += (a.top + a.bottom - b.top - b.bottom) / 2;
   }
 
   // ---------------------------------------------------------------- 물의 주인: 드러나는 모습, 흔적 여섯 개, 어탁
@@ -355,6 +360,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       for (const line of speed()) list.append(el('p', 'count', line));
       row(`코인 (지금 ${save.coins})`, [['+10', 'coins', 10], ['+100', 'coins', 100], ['+1000', 'coins', 1000], ['0으로', 'coins', -1]]);
       row('연못', [['야생 넷', 'wild', ''], ['섞인 알', 'egg', ''], ['금빛 알', 'egg', 'gold'], ['은빛 알', 'egg', 'silver'], ['용비늘 알', 'egg', 'dragon'], ['1시간 보내기', 'pond', 3600]]);
+      row('어항의 금붕어', [['야생 셋', 'wildgold', ''], ['섞인 알', 'roe', ''], ['금빛 알', 'roe', 'ggold'], ['무지개 알', 'roe', 'grainbow'], ['별밤 알', 'roe', 'gstarry'], ['1시간 보내기', 'bowl', 3600]]);
       row('물의 주인', [['그림자', 'lord', 'pass'], ['흔적 하나', 'lord', 'trace'], ['흔적 모두', 'lord', 'all'], ['부르기', 'lord', 'call'], ['지친 채 부르기', 'lord', 'tired'], ['처음으로', 'lord', 'reset']]);
       row('볼거리 부르기', SIGHTS.map((s) => [s.name, 'sight', s.id]));
       row('시간', PHASES.map(([p, label]) => [label, 'hour', p]));
@@ -373,7 +379,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     const got = peekBasket(save), row = el('div', 'catch scroll');
     for (const g of got.list) { const t = el('div', (g.isNew ? 'new' : '') + tier(g.sp), fine(fishPicture(g.sp.id, 'small')), el('p', '', g.sp.name, g.n > 1 ? el('small', '', ` ×${g.n}`) : '')); if (g.crown) t.append(crown(g.crown)); row.append(t); }
     for (const [id, i] of signs) row.prepend(el('div', 'new', sized(tracePicture(id, i), 45, 45), el('p', '', lordById[id].traces[i][0])));
-    const eggs = ripe(save.koi), facts = [`${got.total}마리`]; if (signs.length) facts.push(`주인의 흔적 ${signs.length}`); if (eggs) facts.push(`깨어날 알 ${eggs}`); if (got.fresh) facts.push(`처음 잡은 종 ${got.fresh}`); if (got.crowns) facts.push(`왕관 ${got.crowns}`); if (got.total >= BASKET.room) facts.push('가득 찼어요');
+    const eggs = ripe(save.koi) + ripe(save.gold), facts = [`${got.total}마리`]; if (signs.length) facts.push(`주인의 흔적 ${signs.length}`); if (eggs) facts.push(`깨어날 알 ${eggs}`); if (got.fresh) facts.push(`처음 잡은 종 ${got.fresh}`); if (got.crowns) facts.push(`왕관 ${got.crowns}`); if (got.total >= BASKET.room) facts.push('가득 찼어요');
     haul.replaceChildren(el('h2', '', away ? `${span(away)} 만이에요` : '바구니'), el('p', 'count', ...facts.flatMap((s, i) => [i ? ' · ' : '', el('span', 'fact', s)])), row, button('act buy', () => { ui.haul(null); onBasket(); }, money(`+${got.coins}`), '바구니 비우기'));
   }
   pail.addEventListener('click', () => { pail.blur(); ui.haul(haul.hidden ? 0 : null); });
@@ -409,20 +415,24 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   const view = document.createElement('canvas'), home = createHome(view), bubble = el('p', 'name'), frame = el('div', 'view', view, bubble), shelf = el('div', 'shelf');
   view.addEventListener('pointerdown', (e) => { const b = view.getBoundingClientRect(), hit = home.tap(((e.clientX - b.left) / b.width) * HOME_W, ((e.clientY - b.top) / b.height) * HOME_H); if (hit === 'egg') onHatch(); else if (hit === 'food') sound.plop(0.3); else if (hit) sound.tick(); });
   bubble.addEventListener('click', () => ui.dex(home.named));
-  const settle = () => { home.set(...scene(save, save.home)); home.choose(save.home === 'yard' && koiSel ? 'k' + koiSel : null); };
+  /** 지금 보는 집의 식구 장부: 연못이면 비단잉어, 어항이면 금붕어, 수족관이면 없다 */
+  const book = () => bookOf(save, save.home);
+  const settle = () => { home.set(...scene(save, save.home)); home.choose(book() && koiSel ? tagOf(book(), koiSel) : null); };
   function drawHome() {
-    const kind = save.home, H = HOMES[kind], inside = save.fish[kind], bar = el('div', 'bar'), K = save.koi, tame = kind === 'bowl' ? [] : koiAt(K, kind), room = kind === 'yard' ? SEATS : H.seats;
-    const store = kind === 'yard' && boxed;
+    const kind = save.home, H = HOMES[kind], inside = save.fish[kind], bar = el('div', 'bar'), K = book(), tame = K ? koiAt(K, kind) : [], room = kind === 'yard' ? SEATS : H.seats;
+    const store = K && boxed;
     for (const k in HOMES) if (save.own[k]) bar.append(button(k === kind && !store ? 'on' : '', () => { save.home = k; koiSel = 0; boxed = false; onChange(); settle(); drawHome(); }, HOMES[k].name));
-    if (kind === 'yard') { const b = button('store' + (store ? ' on' : ''), () => { boxed = !boxed; koiSel = 0; sound.tick(); settle(); drawHome(); }, '보관함', el('small', '', String(koiAt(K, 'box').length))); b.setAttribute('aria-pressed', store); bar.append(b); }
+    if (K) { const b = button('store' + (store ? ' on' : ''), () => { boxed = !boxed; koiSel = 0; sound.tick(); settle(); drawHome(); }, '보관함', el('small', '', String(koiAt(K, 'box').length))); b.setAttribute('aria-pressed', store); bar.append(b); }
     bar.append(button('dex', () => ui.dex(), '도감'));
     panels.home.classList.toggle('storing', store);
     if (save.view !== kind && !store) bar.append(button('big', () => { ui.open(null); onTrip(kind); }, '크게 보기'));
-    bar.append(el('span', 'seats', `${(kind === 'yard' ? 0 : inside.length) + tame.length} / ${room}`));
-    if (store) { bar.lastChild.remove(); const one = koiSel && ['box', 'lake'].includes(koiBy(K, koiSel)?.at); shelf.replaceChildren(one ? koiPage() : el('p', 'empty', koiAt(K, 'box').length ? '고르면 연못으로 꺼낼 수 있어요' : '연못이 가득 차면 새 식구는 여기로 와요')); const old = panels.home.querySelector('.boxes')?.scrollTop || 0, grid = boxGrid(); panels.home.replaceChildren(bar, grid, shelf, closer('물고기 집')); grid.scrollTop = old; return; }
-    if (kind === 'yard') { if (K.pair.length === 1) { bar.lastChild.textContent = '한 마리 더 골라요'; bar.lastChild.classList.add('full'); } shelf.replaceChildren(koiSel && koiBy(K, koiSel)?.at === 'yard' ? koiPage() : koiRow(tame)); return panels.home.replaceChildren(bar, frame, shelf, closer('물고기 집')); }
-    const list = SPECIES.filter((sp) => save.log[sp.id] && fitsHome(kind, sp)), old = shelf.querySelector('.scroll'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0], row = el('div', 'row scroll');
-    for (const k of tame) { const b = button('on', () => { if (!moveKoi(save, k.i, canMove(save, 'yard') ? 'yard' : 'box')) return sound.no(); sound.plop(0.25); onChange(); settle(); drawHome(); }, fine(koiSide(k.g, 'mini'))); b.title = koiName(k.g); b.setAttribute('aria-label', `${koiName(k.g)} 연못으로 보내기`); row.append(b); }
+    bar.append(el('span', 'seats', `${(kind === 'yard' ? 0 : inside.length) + tameIn(save, kind)} / ${room}`));
+    if (store) { bar.lastChild.remove(); const one = koiSel && ['box', 'lake'].includes(koiBy(K, koiSel)?.at); shelf.replaceChildren(one ? koiPage() : el('p', 'empty', koiAt(K, 'box').length ? `고르면 ${placeOf(K)}으로 꺼낼 수 있어요` : `${placeOf(K)}이 가득 차면 새 식구는 여기로 와요`)); const old = panels.home.querySelector('.boxes')?.scrollTop || 0, grid = boxGrid(); panels.home.replaceChildren(bar, grid, shelf, closer('물고기 집')); grid.scrollTop = old; return; }
+    if (K?.pair.length === 1) { bar.lastChild.textContent = '한 마리 더 골라요'; bar.lastChild.classList.add('full'); }
+    if (kind === 'yard' || (K && koiSel && koiBy(K, koiSel)?.at === kind)) { shelf.replaceChildren(koiSel && koiBy(K, koiSel)?.at === kind ? koiPage() : koiRow(tame)); return panels.home.replaceChildren(bar, frame, shelf, closer('물고기 집')); }
+    const list = SPECIES.filter((sp) => save.log[sp.id] && fitsHome(kind, sp)), old = shelf.querySelector('.scroll'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0], row = K ? koiRow(tame) : el('div', 'row scroll');
+    // 수족관에 사는 비단잉어와 금붕어는 누르면 제집으로 (자리가 없으면 보관함으로) 돌아간다
+    if (!K) for (const B of [save.koi, save.gold]) for (const k of koiAt(B, kind)) { const b = button('on', () => { if (!moveKoi(save, k.i, save.own[homeOf(B)] && canMove(save, homeOf(B), B) ? homeOf(B) : 'box', B)) return sound.no(); sound.plop(0.25); onChange(); settle(); drawHome(); }, fine(koiSide(k.g, 'mini'))); b.title = koiName(k.g); b.setAttribute('aria-label', `${koiName(k.g)} ${placeOf(B)}으로 보내기`); row.append(b); }
     for (const sp of list) {
       const on = inside.includes(sp.id), b = button(on ? 'on' : '', () => { if (moveFish(save, kind, sp.id)) { sound.plop(on ? 0.25 : 0.5); onChange(); settle(); } else { sound.no(); bar.lastChild.classList.add('full'); setTimeout(() => bar.lastChild.classList.remove('full'), 500); return; } drawHome(); }, fine(fishPicture(sp.id, 'small')));
       b.title = sp.name;
@@ -430,16 +440,16 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       b.setAttribute('aria-pressed', on);
       row.append(b);
     }
-    if (!list.length) row.append(el('p', 'empty', `${H.max}cm보다 작은 물고기를 잡으면 데려올 수 있어요`));
+    if (!list.length && !tameIn(save, kind)) row.append(el('p', 'empty', `${H.max}cm보다 작은 물고기를 잡으면 데려올 수 있어요`));
     shelf.replaceChildren(row);
     [row.scrollLeft, row.scrollTop] = at;
-    row.addEventListener('wheel', (e) => { if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    if (!K) row.addEventListener('wheel', (e) => { if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     panels.home.replaceChildren(bar, frame, shelf, closer('물고기 집'));
   }
 
   /** 다음 알이 차오르는 모습을 고친다 */
   let brew = null;
-  function fillEgg() { const q = brewing(save.koi), v = q === null ? -1 : Math.round(q * 19); if (!brew || v === brew.v) return; brew.v = v; const g = brew.c.getContext('2d'); g.clearRect(0, 0, 19, 19); g.globalAlpha = 0.24; g.drawImage(eggPicture(false), 0, 0); g.globalAlpha = 1; if (v > 0) g.drawImage(eggPicture(false), 0, 19 - v, 19, v, 0, 19 - v, 19, v); }
+  function fillEgg() { const q = book() ? brewing(book()) : null, v = q === null ? -1 : Math.round(q * 19); if (!brew || v === brew.v) return; brew.v = v; const g = brew.c.getContext('2d'); g.clearRect(0, 0, 19, 19); g.globalAlpha = 0.24; g.drawImage(eggPicture(false), 0, 0); g.globalAlpha = 1; if (v > 0) g.drawImage(eggPicture(false), 0, 19 - v, 19, v, 0, 19 - v, 19, v); }
   /** 비단잉어 알: 말간 주황빛 속에 새끼가 웅크리고 있다 */
   function eggPicture(ready) {
     const c = document.createElement('canvas'), g = c.getContext('2d'), tone = ready ? ['#fff2c8', '#ffd68c', '#ffb75a', '#f4913a', '#cf6426', '#8f3d1c'] : ['#f4e3bf', '#e8c48a', '#d9a566', '#c2854a', '#9c6236', '#6c4027'];
@@ -457,9 +467,9 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     g.fillStyle = '#ffffff'; g.fillRect(13, 11, 1, 1); g.fillRect(5, 4, 3, 1); g.fillRect(4, 5, 2, 2);
     return c;
   }
-  /** 마당 연못의 둥지와 식구들 */
+  /** 연못이나 어항의 알과 식구들 */
   function koiRow(tame) {
-    const K = save.koi, row = el('div', 'row scroll koi'), old = shelf.querySelector('.scroll'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0], pairs = K.pair;
+    const K = book(), row = el('div', 'row scroll koi'), old = shelf.querySelector('.scroll'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0], pairs = K.pair;
     for (const e of K.eggs) { const ready = e.r <= K.t, b = button('egg' + (ready ? ' ripe' : ''), () => ready && onHatch(), sized(eggPicture(ready), 26, 26)); b.disabled = !ready; b.setAttribute('aria-label', ready ? '알 깨우기' : '아직 자고 있는 알'); b.title = ready ? '깨어나려고 해요' : '아직 자고 있어요'; row.append(b); }
     brew = null;
     if (brewing(K) !== null) { brew = { c: eggPicture(false), v: -1 }; const b = el('div', 'egg none', sized(brew.c, 26, 26)); b.title = '다음 알이 여물고 있어요'; row.append(b); fillEgg(); }
@@ -468,24 +478,24 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     row.addEventListener('wheel', (e) => { if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     return row;
   }
-  /** 보관함: 연못에 자리가 없는 아이들이 지낸다. 그 아래에는 호수에 놓아준 아이들이 있어 다시 데려올 수 있다 */
+  /** 보관함: 연못이나 어항에 자리가 없는 아이들이 지낸다. 그 아래에는 호수에 놓아준 아이들이 있어 다시 데려올 수 있다 */
   function boxGrid() {
-    const K = save.koi, grid = el('div', 'grid scroll boxes'), sorted = (at) => koiAt(K, at).sort((a, b) => starsOf(b) - starsOf(a) || b.i - a.i), box = sorted('box'), away = sorted('lake');
+    const K = book(), grid = el('div', 'grid scroll boxes'), sorted = (at) => koiAt(K, at).sort((a, b) => starsOf(b) - starsOf(a) || b.i - a.i), box = sorted('box'), away = sorted('lake');
     const cell = (k) => { const b = button((k.i === koiSel ? 'sel' : '') + (isGrown(K, k) ? '' : ' young'), () => { koiSel = k.i; sound.tick(); drawHome(); }, fine(koiSide(k.g, 'mini'))); b.title = koiName(k.g); b.setAttribute('aria-label', `${koiName(k.g)} ${cmOf(K, k).toFixed(0)}cm`); return b; };
     grid.append(el('h3', '', '보관함', el('small', '', `${box.length} / ${BOX}`)), ...(box.length ? box.map(cell) : [el('p', 'empty', '아직 비어 있어요')]));
     if (away.length) grid.append(el('h3', '', '호수에 놓아준 아이들', el('small', '', `${away.length}마리`)), ...away.map(cell));
     return grid;
   }
-  /** 고른 비단잉어 한 마리 */
+  /** 고른 비단잉어나 금붕어 한 마리 */
   function koiPage() {
-    const K = save.koi, k = koiBy(K, koiSel), kind = kindById[kindOf(k.g)], big = isGrown(K, k), on = K.pair.includes(k.i), go = (at) => { if (!moveKoi(save, k.i, at)) return sound.no(); koiSel = 0; sound.plop(0.6); onChange(); settle(); drawHome(); };
+    const K = book(), inn = homeOf(K), place = placeOf(K), k = koiBy(K, koiSel), kind = kindById[kindOf(k.g)], big = isGrown(K, k), on = K.pair.includes(k.i), go = (at) => { if (!moveKoi(save, k.i, at, K)) return sound.no(); koiSel = 0; sound.plop(0.6); onChange(); settle(); drawHome(); };
     const acts = el('div', 'acts');
-    if (k.at !== 'yard') { const open = canMove(save, 'yard'); acts.append(button('act' + (open ? '' : ' off'), () => go('yard'), open ? (k.at === 'lake' ? '연못으로 데려오기' : '연못으로 꺼내기') : '연못이 가득 찼어요')); }
+    if (k.at !== inn) { const open = canMove(save, inn, K); acts.append(button('act' + (open ? '' : ' off'), () => go(inn), open ? `${place}으로 ${k.at === 'lake' ? '데려오기' : '꺼내기'}` : `${place}이 가득 찼어요`)); }
     else if (big) acts.append(button('act' + (on ? ' off' : ''), () => { togglePair(K, k.i); koiSel = 0; sound.tick(); onChange(); settle(); drawHome(); }, on ? '짝 풀기' : '짝 지어 주기'));
     if (k.at !== 'box') acts.append(button('act', () => go('box'), '보관함에 넣기'));
     if (k.at !== 'lake') acts.append(button('act', () => go('lake'), '호수에 놓아주기'));
-    if (canMove(save, 'tank')) acts.append(button('act', () => go('tank'), '수족관으로'));
-    return el('div', 'koi-one', button('back', () => { koiSel = 0; settle(); drawHome(); }, '‹'), el('div', 'pic', fine(koiSide(k.g, 'mid'))), el('div', 'say', el('p', '', el('b', '', koiName(k.g)), kind ? gradeTag(kind.star) : '', el('span', 'len', `${cmOf(K, k).toFixed(1)}cm`)), el('p', '', aboutKoi(K, k))), acts);
+    if (canMove(save, 'tank', K)) acts.append(button('act', () => go('tank'), '수족관으로'));
+    return el('div', 'koi-one', button('back', () => { koiSel = 0; settle(); drawHome(); }, '‹'), el('div', 'pic', fine(koiSide(k.g, k.g.f ? 'mini' : 'mid'))), el('div', 'say', el('p', '', el('b', '', koiName(k.g)), kind ? gradeTag(kind.star) : '', el('span', 'len', `${cmOf(K, k).toFixed(1)}cm`)), el('p', '', aboutKoi(K, k))), acts);
   }
   /** 알이 깨어나는 장면. got { koi, isNew, coins } */
   const bornBox = $('born'), bossBox = $('boss'), floats = {};
@@ -496,7 +506,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     const kind = kindById[kindOf(got.koi.g)], egg = el('div', 'shell', sized(eggPicture(true), 26, 26)), show = () => {
       const lines = [el('div', 'pic' + (kind.star > 3 ? ' glow gold' : ''), fine(koiSide(got.koi.g, 'big')), gradeTag(kind.star)), el('h2', '', kind.name), el('p', 'count', kind.note)];
       if (got.isNew) lines.push(el('p', 'gain', money(`+${got.coins}`)));
-      if (got.koi.at === 'box') lines.push(el('p', 'count', '연못이 가득 차서 보관함에 넣었어요'));
+      if (got.koi.at === 'box') lines.push(el('p', 'count', `${got.line ? '어항' : '연못'}이 가득 차서 보관함에 넣었어요`));
       bornBox.replaceChildren(el('div', 'paper' + (kind.star > 3 ? ' rare' : ''), ...lines, got.isNew ? el('span', kind.star > 3 ? 'tag gold' : 'tag', '새 무늬!') : ''));
       sound.caught(Math.min(4, kind.star));
       if (got.isNew) sound.coin();
@@ -538,7 +548,11 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     /** 도감을 편다. 연못에서는 코이, 어항과 수족관에서는 물고기 쪽을, f 를 주면 그 물고기의 쪽을 */
     dex(f = null) {
       const kind = now === 'home' ? save.home : now ? '' : save.view;
-      if (f?.sp.koi) { leaf = 'koi'; const id = kindOf(f.sp.genes); if (kindById[id]) kindSel = id; } else if (f) { leaf = 'fish'; sel = f.id; } else if (kind) leaf = kind === 'yard' ? 'koi' : 'fish';
+      if (f?.sp.koi) { leaf = 'koi'; const id = kindOf(f.sp.genes); if (kindById[id]) kindSel = id; } else if (f) { leaf = 'fish'; sel = f.id; } else if (kind) { // 연못에서는 비단잉어의 무늬, 금붕어가 사는 어항에서는 금붕어의 무늬, 수족관에서는 물고기
+        const K = bookOf(save, kind), one = K && (koiAt(K, kind).at(-1) || koiAt(K, 'box')[0]);
+        leaf = one ? 'koi' : 'fish';
+        if (one && GOLDS.includes(kindById[kindSel]) !== (K === save.gold)) kindSel = kindOf(one.g);
+      }
       if (now !== 'book') ui.open('book'); else drawBook();
     },
     /** 투명도 막대를 열거나 닫는다 */
@@ -560,7 +574,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     get bornOpen() { return !bornBox.hidden; },
     closeBorn() { bornBox.hidden = true; if (now === 'home') { settle(); drawHome(); } },
     /** 연못이 달라졌다 (알을 낳았거나 깨어날 때가 됐다) */
-    pondChanged() { if (now === 'home' && save.home === 'yard') { settle(); drawHome(); } },
+    pondChanged() { if (now === 'home' && book()) { settle(); drawHome(); } },
     /** 구석에 작게 알린다: fish 물고기, photo 사진, title, sub, coins, tag. mark 를 주면 그 단추 그림과 한 줄만 잠깐 */
     toast(o) {
       if (!pics.ready) return pics.when(() => ui.toast(o));
@@ -586,7 +600,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       bAuto.classList.toggle('on', auto);
       bAuto.setAttribute('aria-pressed', auto);
       bHome.hidden = !save.own.bowl;
-      const eggs = ripe(save.koi);
+      const eggs = ripe(save.koi) + ripe(save.gold);
       if (eggs !== eggsShown) { eggsShown = eggs; bHome.querySelector('.dot')?.remove(); if (eggs) bHome.append(el('span', 'dot', String(eggs))); }
       bTrip.hidden = !save.own.bowl && !Object.keys(PLACES).some((p) => save.own[p]);
       bSky.hidden = bAuto.hidden = inside;

@@ -1,6 +1,8 @@
 // 방치: 자리를 비운 동안의 바구니와, 볼거리를 본 순간을 모으는 풍경 수첩.
 import { pickSpecies, byId, rollSize } from './fish.js';
 import { record } from './shop.js';
+import { catchKoi } from './breed.js';
+import { wildGold } from './gold.js';
 
 /** every 한 마리가 담기는 데 걸리는 시간(초), room 바구니에 담을 수 있는 마릿수 */
 export const BASKET = { every: 480, room: 30 };
@@ -40,7 +42,10 @@ export function peekBasket(save) {
 }
 /** 바구니를 비우고 도감과 코인에 넣는다 */
 export function emptyBasket(save) {
-  for (const [id, cm, p, t] of save.basket) record(save, byId[id], cm, { p: p || save.place, t: t || Date.now() });
+  for (const [id, cm, p, t] of save.basket) {
+    record(save, byId[id], cm, { p: p || save.place, t: t || Date.now() });
+    if (id === 'goldfish') catchKoi(save, { g: wildGold() }, cm, save.gold, null);      // 비운 동안 낚인 금붕어도 어항이나 보관함으로 온다
+  }
   save.basket = [];
 }
 
