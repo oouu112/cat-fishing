@@ -391,7 +391,7 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
       flies.amount = ease(flies.t / 7) * ease((flies.life - flies.t) / 9) * ease((env.night - 0.45) / 0.35) * (1 - Math.min(1, env.cur.rain * 2)) * (1 - env.cur.snow);
       if (!flies.taken && flies.t > 16 && flies.amount > 0.8) { flies.taken = true; const [x, y] = project(DOCK.x + 1.6, 1, DOCK.z - 1); onShot('firefly', [x, y - 8, 1]); }
       if (flies.t >= flies.life) { Object.assign(flies, { life: 0, amount: 0, list: [], wait: rnd(110, 320) }); }
-    } else if (place() !== 'beach' && NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
+    } else if (place() !== 'beach' && place() !== 'ice' && NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
   }
   /** 불빛 하나의 그림: 가운데는 밝고 둘레는 은은하다 (한 번만 만든다) */
   const bulbs = {};

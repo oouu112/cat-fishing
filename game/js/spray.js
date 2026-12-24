@@ -1,7 +1,7 @@
 // 점 하나짜리 알갱이들: 물방울, 물안개, 반짝임, 거품, 떨어지는 잎, 공기 중의 먼지. 모두 화면의 1px 로 그린다.
 const MAX = 2600;
 const rnd = (a, b) => a + Math.random() * (b - a);
-const WATER = ['#ffffff', '#e4f8f8', '#b9e6ea', '#8ccbd6', '#69abc0'], LEAF = ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'], GOLD = ['#ffffff', '#fff0a8', '#ffd45e', '#f5a93c'];
+const WATER = ['#ffffff', '#e4f8f8', '#b9e6ea', '#8ccbd6', '#69abc0'], LEAF = ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'], GOLD = ['#ffffff', '#fff0a8', '#ffd45e', '#f5a93c'], ICE = ['#ffffff', '#e6fbff', '#b4ecf6', '#6cc8de'];
 
 export function createSpray(W, H) {
   const list = [], leaves = [], motes = [], flurry = [], petals = [];
@@ -53,6 +53,10 @@ export function createSpray(W, H) {
       }
       for (let i = 0; i < 26 * power + 8; i++) { const a = rnd(0, 6.283), r = rnd(3, 12) * (0.5 + power); add({ k: 1, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.38, vx: Math.cos(a) * 9, vy: Math.sin(a) * 3 - 2, c: i % 3 ? '#d9f0f0' : '#ffffff', t: -rnd(0, 0.12), life: rnd(0.5, 1.3) }); }
     },
+    /** 얼음을 받을 때 튀는 얼음 가루 */
+    frost(x, y, n = 12) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), r = rnd(0, 9); drop(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.36, Math.cos(a) * rnd(4, 20), rnd(-42, -10), y + Math.sin(a) * r * 0.5 + rnd(0, 3), ICE[Math.floor(rnd(0, 3))], false); } },
+    /** 얼음이 깨져 솟구치는 조각들 */
+    shards(x, y, n = 60) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), up = rnd(40, 170); add({ k: 3, x: x + Math.cos(a) * rnd(0, 40), y: y + Math.sin(a) * rnd(0, 9), vx: Math.cos(a) * rnd(8, 74), vy: -up, floor: y + rnd(-9, 14), c: ICE[Math.floor(rnd(0, 4))], w: Math.floor(rnd(1, 5)), h: Math.floor(rnd(1, 4)), s: rnd(5, 16), t: -rnd(0, 0.1), life: 9, slid: 0 }); } },
     /** 몸에서 흩날리는 방울 */
     drip(x, y, vx, vy, floor, n = 1) { for (let i = 0; i < n; i++) drop(x + rnd(-2, 2), y + rnd(-2, 2), vx + rnd(-13, 13), vy + rnd(-14, 8), floor + rnd(-2, 3), WATER[Math.floor(rnd(0, 4))]); },
     bubbles(x, y, n = 4) { for (let i = 0; i < n; i++) add({ k: 1, x: x + rnd(-5, 5), y: y + rnd(-2, 2), vx: rnd(-1, 1), vy: rnd(-2, 0), c: '#e4f8f8', t: -rnd(0, 0.3), life: rnd(0.3, 0.8) }); },
@@ -65,6 +69,7 @@ export function createSpray(W, H) {
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.k === 0) { p.vy += 165 * dt; if (p.vy > 0 && p.y >= p.floor) { if (p.foam && Math.random() < 0.4) Object.assign(p, { k: 1, y: p.floor, vx: 0, vy: 0, c: '#cfeaec', t: 0, life: rnd(0.15, 0.5) }); else p.t = p.life; } }
         else if (p.k === 1) { p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; }
+        else if (p.k === 3) { if (p.slid) { p.vx *= 1 - dt * 2; p.vy = 0; } else { p.vy += 190 * dt; if (p.vy > 0 && p.y >= p.floor) { p.y = p.floor; if (p.vy > 40) { p.vy *= -0.28; p.vx *= 0.6; } else { p.slid = 1; p.life = p.t + rnd(2, 5); } } } }      // 얼음 조각은 튀다가 얼음판 위에 미끄러져 남는다
         else { p.vx *= 1 - dt * 1.8; p.vy = p.vy * (1 - dt * 1.8) + 16 * dt; }
         if (p.t >= p.life) { list[i] = list[list.length - 1]; list.pop(); }
       }
@@ -91,6 +96,7 @@ export function createSpray(W, H) {
         const k = p.t / p.life;
         if (p.k === 0) { px(p.x, p.y, p.c, light); if (Math.abs(p.vy) > 55) px(p.x - p.vx * 0.012, p.y - Math.sign(p.vy), p.c, light * 0.45); }
         else if (p.k === 1) px(p.x, p.y, p.c, light * 0.85 * (1 - k));
+        else if (p.k === 3) { const q = p.slid ? 1 : Math.abs(Math.sin(p.t * p.s)), a = Math.min(1, (p.life - p.t) * 1.5); g.globalAlpha = a * light; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.w, Math.max(1, Math.round(p.h * q))); if (p.h > 1 && q > 0.5) { g.fillStyle = '#4fa9c4'; g.fillRect(Math.round(p.x), Math.round(p.y) + Math.round(p.h * q), p.w, 1); } }
         else { const on = Math.sin(p.t * 17 + p.x) > -0.45 ? 1 - k * k : 0.15; px(p.x, p.y, p.c, on); if (p.big && k < 0.7) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(p.x + x, p.y + y, '#ffd45e', on * 0.7); }
       }
       g.globalAlpha = 1;

@@ -2,7 +2,7 @@
 // 시점은 고정. 물속(pond.js)을 호수(lake.js, noxe)의 수면 아래로 비추고, 그 위에 낚싯대와 줄을 그린다.
 import { createWidget } from './widget.js';
 import { createLake, DOCK, PAIL, UNIT, Z_SCALE, project, unproject } from './lake.js';
-import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond } from './place.js';
+import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond, HOLES, holeBy, openAt, cracked } from './place.js';
 import { createPond } from './pond.js';
 import { TANK, pics } from './pics.js';
 import { breath, later, waiting } from './warm.js';
@@ -98,6 +98,8 @@ const done = (k) => { if (!save.done[k]) { save.done[k] = 1; store(); } };
 
 // ---------------------------------------------------------------- 만들기
 setPlace(save.place);
+/** 얼음에 구멍을 뚫고 낚는 곳인가 */
+const iced = () => !!look().holes;
 // 낚시에 꼭 필요한 것(호수, 물고기, 낚시꾼)부터 만들어 화면을 띄우고, 소리와 비, 눈, 주인 같은 것은 later 로 미룬다.
 // 한 가지를 할 때마다 쉬어서, 기다리는 화면이 멈추지 않게 한다
 const progress = (k) => $('loading').style.setProperty('--k', k);
@@ -125,7 +127,12 @@ const underPx = (px, py) => { const [x, z] = unproject(px, py); return beyond(x,
 const lipPx = (px) => { const x = (px - VW / 2) / UNIT; return x > SPILL.x[0] && x < SPILL.x[1] ? project(x, 0, lipAt(x))[1] : null; };
 const settleIn = () => { const crowns = lake.crowns; spray.season(look().leaf, crowns && { crowns, under: underPx, lip: lipPx }); sound.falls(place() === 'valley' && !indoors() ? 1 : 0); sound.inside(indoors(), place()); };
 lake.onSplash = (x, z, power) => splash(x, z, power);
-function splash(x, z, power) { lake.splash(x, z, power); const [px, py] = project(x, 0, z); spray.splash(px, py, power); }
+function splash(x, z, power) {
+  const [px, py] = project(x, 0, z);
+  if (!openAt(x, z, 0.12)) { if (power > 0.55) spray.bubbles(px, py, 3); return; }         // 얼음 밑에서는 물이 튀지 않는다
+  lake.splash(x, z, power);
+  spray.splash(px, py + (iced() ? 1 : 0), iced() && !cracked.length ? power * 0.45 : power);
+}
 env.setHour(17.4);
 lake.night = save.moon;                       // 시각을 맞춘 다음에 달을 맞춘다
 env.dayLength = 420;               // 하루 = 7분
@@ -145,6 +152,7 @@ const fromDock = (p) => Math.hypot(p.x - DOCK.x, p.z - DOCK.z);
 
 /** 던질 수 있는 자리로 고친다: 땅이나 너무 먼 곳이면 낚시꾼 쪽으로 당긴다 */
 function reachable(x, z) {
+  if (iced()) { const [hx, hz] = holeBy(x, z); return { x: hx, z: hz }; }        // 언 호수에서는 구멍에만 드리울 수 있다
   const dx = x - DOCK.x, dz = z - DOCK.z, d = Math.hypot(dx, dz) || 1;
   for (let k = clamp(d, 1.7, 26); k > 1.2; k -= 0.15) {
     const p = { x: DOCK.x + (dx / d) * k, z: DOCK.z + (dz / d) * k };
@@ -155,7 +163,7 @@ function reachable(x, z) {
 
 // ---------------------------------------------------------------- 버튼들
 const NEXT_HOUR = { night: 6, dawn: 11.5, day: 18.4, dusk: 22.5 };
-const SKY_ORDER = ['clear', 'cloudy', 'rain', 'snow', 'fog'], skies = () => SKY_ORDER.filter((s) => !look().warm || s !== 'snow');      // 따뜻한 바다에는 눈이 오지 않는다
+const SKY_ORDER = ['clear', 'cloudy', 'rain', 'snow', 'fog'], skies = () => SKY_ORDER.filter((s) => !(look().warm && s === 'snow') && !(look().cold && s === 'rain'));      // 따뜻한 바다에는 눈이, 언 호수에는 비가 오지 않는다
 const ui = createUi({
   save, sound,
   speed() {
@@ -312,9 +320,12 @@ function travel(to, then = null) {
     letGo();
     save.view = inside ? to : '';
     if (!inside && to !== place()) {
+      const thaw = look().cold;
       setPlace(to);
       save.place = to;
       if (!skies().includes(env.weather)) { env.setWeather('clear', true); env.snowCover = 0; }      // 눈 오던 곳에서 따뜻한 바다로
+      if (thaw && env.weather !== 'snow') env.snowCover = 0;
+      cracked.length = marks.length = 0;
       pond.enter();
       G.hush = true;                                          // 새 풍경의 셰이더가 준비될 때까지 막 뒤에서 기다린다
       lake.enter(to);
@@ -389,8 +400,10 @@ function haunt(sp, near = null) {
   }
   return best;
 }
+/** 언 호수의 물고기는 이따금 빛과 바람이 드는 구멍 밑으로 모인다 */
+function byHole(f) { const [x, z, r] = HOLES.reduce((a, b) => (Math.hypot(a[0] - f.x, a[1] - f.z) + rnd(0, 5) < Math.hypot(b[0] - f.x, b[1] - f.z) + rnd(0, 5) ? a : b)); return { x: x + rnd(-1, 1) * r, z: z + rnd(-1, 1) * r }; }
 function spawn() {
-  if (!look().warm && Math.random() < 0.045 && G.fish.filter((f) => f.who?.g).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
+  if (!look().warm && !look().cold && Math.random() < 0.045 && G.fish.filter((f) => f.who?.g).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
   const sp = pickSpecies(phaseOf(env.hour), env.weather, place());
   G.fish.push(fishOf(sp, rollSize(), haunt(sp)));
 }
@@ -430,7 +443,7 @@ function updateFish(dt) {
       f.up = false;
       if ((f.t -= dt) < 0 || Math.hypot(f.goal.x - f.x, f.goal.z - f.z) < 0.4) {
         f.t = rnd(4, 9);
-        f.goal = haunt(f.sp, Math.random() < 0.7 ? f : null);
+        f.goal = iced() && Math.random() < 0.3 ? byHole(f) : haunt(f.sp, Math.random() < 0.7 ? f : null);
         if (!f.pet && (f.age > 80 || weightOf(f.sp, phaseOf(env.hour), env.weather) < 0.1)) f.leaving = true;
       }
       steer(f, f.goal.x, f.goal.z, 0.42 + 0.3 * f.sp.power, dt, 1.3);
@@ -486,7 +499,7 @@ function updateFish(dt) {
   // 가끔 한 마리가 물 위로 뛰어오른다
   if ((G.jump -= dt) < 0) {
     G.jump = rnd(6, 15);
-    const list = G.fish.filter((f) => f.mode === 'swim' && f.fade > 0.9 && !f.leaving && !f.sp.shape.eel && !LOW.has(f.sp.id) && (!f.sp.shape.form || f.sp.leap) && depthAt(f.x, f.z) > 0.3);
+    const list = G.fish.filter((f) => f.mode === 'swim' && f.fade > 0.9 && !f.leaving && !f.sp.shape.eel && !LOW.has(f.sp.id) && (!f.sp.shape.form || f.sp.leap) && depthAt(f.x, f.z) > 0.3 && (!iced() || (f.len < 48 && openAt(f.x, f.z, 0.25))));
     const odds = list.map((f) => (f.sp.leap ? 2.4 : 1));
     let r = Math.random() * odds.reduce((a, b) => a + b, 0);
     const f = list[odds.findIndex((o) => (r -= o) <= 0)];
@@ -512,14 +525,15 @@ function updateFish(dt) {
     if (best) { best.mode = 'curious'; best.chase = 0; G.suitor = best; G.wait = 0; }
   }
 }
-const CALM = { lake: 0.013, valley: 0.021, beach: 0.016 };      // 저절로 낚을 때 물고기가 찌를 알아보는 정도 (직접 낚을 때는 1)
+const CALM = { lake: 0.013, valley: 0.021, beach: 0.016, ice: 0.016 };      // 저절로 낚을 때 물고기가 찌를 알아보는 정도 (직접 낚을 때는 1)
 const JUMP = 1, HIGH = 40;   // 뛰어오르는 시간(초)과 높이(px)
 /** 뛰어오르는 모양: 걸리는 시간(초), 나아가는 거리, 높이(px). 날치는 날개를 펴고 물 위를 길게 미끄러지고, 쥐가오리는 크고 느리게 솟는다 */
-const hopOf = (sp) => (sp.shape.wing === 1 ? { time: 2.3, far: 7, high: 19, glide: true } : sp.id === 'manta' ? { time: 1.4, far: 2.7, high: 36 } : { time: JUMP, far: 2.1, high: HIGH });
+const hopOf = (sp) => (iced() ? { time: 0.95, far: 0.12, high: 30 } : sp.shape.wing === 1 ? { time: 2.3, far: 7, high: 19, glide: true } : sp.id === 'manta' ? { time: 1.4, far: 2.7, high: 36 } : { time: JUMP, far: 2.1, high: HIGH });
 const hopUp = (H, k) => (H.glide ? H.high * Math.min(1, Math.sin(k * Math.PI) * 1.9) * (0.9 + 0.1 * Math.sin(k * 15)) : flight(k, H.high));
 function hop(f, way = Math.cos(f.head) < 0 ? -1 : 1) {
   const H = hopOf(f.sp), clear = (d) => depthAt(f.x + d * H.far, f.z) > 0.12 && depthAt(f.x + d * H.far * 0.5, f.z) > 0.12, dir = H.glide && !clear(way) ? -way : way;
   if (H.glide && !clear(dir)) return;
+  if (iced()) { const [hx, hz] = holeBy(f.x, f.z); f.x = hx; f.z = hz + 0.12; }        // 구멍 한가운데로 솟았다가 도로 떨어진다
   f.jump = { t: 0, dir, x: f.x, z: f.z, H };
   f.hidden = true;
   splash(f.x, f.z, H.glide ? 0.3 : 0.45);
@@ -607,6 +621,27 @@ function autoPlay(dt) {
   if (!want && was) G.released = true;
 }
 
+// ---------------------------------------------------------------- 언 호수: 물의 주인이 밑에서 받으면 금이 가고, 뚫고 나온 자리는 차츰 다시 언다
+const marks = [];                                                                  // 금 { x, y, t, dots [[x, y, 짙기]] }
+function knock(x, z, power = 1) {
+  const [px, py] = project(x, 0, z), dots = [], n = 5 + Math.floor(rnd(0, 4) * power), a0 = rnd(0, 6.283);
+  for (let i = 0; i < n; i++) for (let a = a0 + (i / n) * 6.283 + rnd(-0.3, 0.3), r = 0, len = rnd(12, 34) * power, qx = 0, qy = 0; r < len; r += 0.7) { if (Math.random() < 0.09) a += rnd(-0.7, 0.7); qx += Math.cos(a) * 0.7; qy += Math.sin(a) * 0.7 * 0.36; dots.push([Math.round(px + qx), Math.round(py + qy), 1 - (r / len) * 0.75]); }
+  marks.push({ t: 0, dots: dots.filter(([dx, dy]) => { const [wx, wz] = unproject(dx, dy); return depthAt(wx, wz) > 0.03; }) });
+  if (marks.length > 12) marks.shift();
+  spray.frost(px, py, Math.round(16 * power));
+  sound.thump();
+  sound.ice(power);
+  G.shake = Math.max(G.shake, 0.16 * power);
+}
+const HEAL = 50;                                                                   // 깨진 얼음이 다시 붙는 데 걸리는 시간(초)
+function iceStep(dt) {
+  for (const c of cracked) c[3] += dt / HEAL;
+  while (cracked.length && cracked[0][3] >= 1) cracked.shift();
+  for (const m of marks) m.t += dt;
+  while (marks.length && marks[0].t > 34) marks.shift();
+}
+function drawMarks(light) { for (const m of marks) { const k = Math.max(0, 1 - (m.t / 34) ** 2) * (0.5 + 0.5 * light); for (const [x, y, a] of m.dots) { g.fillStyle = `rgba(236,250,255,${(a * k * 0.9).toFixed(2)})`; g.fillRect(x, y, 1, 1); } } }
+
 // ---------------------------------------------------------------- 물의 주인: 그림자, 흔적, 힘겨루기, 솟구침
 const present = () => performance.now() - hands.any < 90000;                       // 마지막 순간은 곁에 있을 때 온다
 const iga = (w) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가');
@@ -657,7 +692,7 @@ function lordStep(dt) {
       if (B.path.length === 1 && !B.told) {
         B.told = true;
         if (!S.seen++) ui.toast({ lord: lord.id, title: '커다란 그림자', sub: '방금 그건 뭐였을까요?' });
-        if (B.drop) { const [px, py] = B.body.at(0.75), [x, z] = unproject(px, py); G.float = { lord, i: S.found, x: clamp(x, -9, 9), z: clamp(z, -5, 4), t: 0 }; }
+        if (B.drop) { const [px, py] = B.body.at(0.75), [x, z] = unproject(px, py); const [hx, hz] = iced() ? holeBy(x, z) : [clamp(x, -9, 9), clamp(z, -5, 4)]; G.float = { lord, i: S.found, x: hx, z: hz, t: 0 }; }
       }
       if (B.leave || Math.abs(B.x) > 11 && B.path.length === 1 || B.t > 45) B.mode = 'dive';
     } else if (B.mode === 'stalk' || B.mode === 'taste') stalk(B, dt);
@@ -725,8 +760,8 @@ function startDuel(B, S) {
   B.duel = { t: 0, max: G.auto ? rnd(16, 20) : 27, from: S.hp, sure: present(), goal: any(FAR), slapT: 1.2 };
   G.fight = { f: B, stamina: 1, run: true, t: 1.7, tension: 0.25, clickT: 0, splashT: 0, sway: 0 };
   G.shake = 0.4;
-  for (let i = 0; i < 3; i++) splash(B.x + rnd(-0.6, 0.6), B.z + rnd(-0.3, 0.3), 1);
-  sound.wave(0.8);
+  if (iced()) knock(B.x + rnd(-0.8, 0.8), B.z - 0.9, 1.1);
+  else { for (let i = 0; i < 3; i++) splash(B.x + rnd(-0.6, 0.6), B.z + rnd(-0.3, 0.3), 1); sound.wave(0.8); }
   sound.drag();
   ui.boss({ name: B.lord.name, title: B.lord.title, hp: S.hp, from: S.hp });
   go('duel');
@@ -740,7 +775,7 @@ function duel(B, F, dt) {
     F.run = !F.run && Math.random() < 0.85;
     F.t = F.run ? rnd(1.1, 2) : rnd(1.9, 3);
     D.goal = any(F.run ? FAR : NEAR);
-    if (F.run) { G.shake = 0.25; splash(B.x, B.z, 1.2); sound.drag(); sound.wave(0.45); }
+    if (F.run) { G.shake = 0.25; sound.drag(); if (iced()) knock(B.x, B.z, 1); else { splash(B.x, B.z, 1.2); sound.wave(0.45); } }
   }
   let hurt = 0;
   if (G.down && !F.run) { hurt = G.auto ? 1.05 : 2.2; F.tension += (0.5 - F.tension) * Math.min(1, dt * 1.4); }
@@ -760,7 +795,8 @@ function duel(B, F, dt) {
   if ((D.slapT -= dt) < 0 && !G.slap) { // 꼬리가 물 위로 솟았다가 수면을 내리친다
     const q = tailOf(B), [px, py] = project(q.x, 0, q.z);
     D.slapT = rnd(1.5, 3.2) * (F.run ? 0.7 : 1.3);
-    if (px > 90 && px < 550 && depthAt(q.x, q.z) > 0.2) { G.slap = { id: B.id, t: 0, x: px, y: py, dir: Math.cos(B.a) > 0 ? 1 : -1, high: F.run ? 1 : 0.7 }; splash(q.x, q.z, 0.8); sound.thump(); }
+    if (iced()) { if (depthAt(q.x, q.z) > 0.2) knock(q.x, q.z, F.run ? 0.9 : 0.6); }                   // 얼음 밑에서는 꼬리로 얼음을 받는다
+    else if (px > 90 && px < 550 && depthAt(q.x, q.z) > 0.2) { G.slap = { id: B.id, t: 0, x: px, y: py, dir: Math.cos(B.a) > 0 ? 1 : -1, high: F.run ? 1 : 0.7 }; splash(q.x, q.z, 0.8); sound.thump(); }
   }
   ui.boss({ name: B.lord.name, title: B.lord.title, hp: S.hp, from: D.from });
   if (S.hp <= 0) { // 마침내 힘이 다했다
@@ -813,7 +849,8 @@ function soar(q) {
 function triumph(dt) {
   const W = G.show, was = W.t;
   W.t += dt;
-  const at = (k) => was < k && W.t >= k, [x, y, , sea] = soar(clamp((W.t - SINK) / SOAR, 0, 1)), burst = (px, power, n) => { for (let i = 0; i < n; i++) spray.splash(px + rnd(-34, 34), sea + rnd(-5, 6), power * rnd(0.7, 1.1)); for (let i = 0; i < 4; i++) { const [wx, wz] = unproject(px + rnd(-40, 40), sea + rnd(-6, 6)); lake.splash(wx, wz, 1.3); } G.shake = 0.5; sound.wave(1); };
+  const at = (k) => was < k && W.t >= k, [x, y, , sea] = soar(clamp((W.t - SINK) / SOAR, 0, 1)), burst = (px, power, n) => { if (iced()) { const [wx, wz] = unproject(px, sea); cracked.push([wx, wz, 2.7, 0]); knock(wx, wz, 2.2); spray.shards(px, sea, 90); } for (let i = 0; i < n; i++) spray.splash(px + rnd(-34, 34), sea + rnd(-5, 6), power * rnd(0.7, 1.1)); for (let i = 0; i < 4; i++) { const [wx, wz] = unproject(px + rnd(-40, 40), sea + rnd(-6, 6)); lake.splash(wx, wz, 1.3); } G.shake = 0.5; sound.wave(1); };
+  if (W.t < SINK && iced()) for (const [k, p] of [[0.2, 0.7], [0.65, 1.1], [1.05, 1.6]]) if (at(k)) { const [wx, wz] = unproject(soar(0.05)[0] + rnd(-16, 16), sea + rnd(-4, 4)); knock(wx, wz, p); }      // 솟구치기 전에 얼음을 들이받는다
   if (W.t < SINK) { if (Math.random() < dt * 26) spray.bubbles(soar(0.03)[0] + rnd(-26, 26), sea + rnd(-8, 8), 3); if (at(0.5)) sound.deep(); }
   if (at(SINK + 0.12)) burst(soar(0.05)[0], 1.5, 5);
   const q = (W.t - SINK) / SOAR;
@@ -947,7 +984,7 @@ function step(dt) {
       if (G.st > 0.13 && !G.from) { const r = rodPx(); G.from = [r.tx, r.ty]; }
       L.k = k;
       if (k >= 1) {
-        Object.assign(L, { x: G.to.x, z: G.to.z });
+        Object.assign(L, { x: G.to.x, z: G.to.z, up: 0, hole: iced() ? [G.to.x, G.to.z] : null });
         splash(L.x, L.z, 0.5);
         sound.plop();
         if (!G.auto) done('aim');
@@ -967,8 +1004,8 @@ function step(dt) {
       if (busy) { look = 1; bend = G.suitor.mode === 'bite' ? 0.6 : 0.15; }
       else if (G.down && G.st > 0.25) {
         const d = fromDock(L) || 1, v = 2.5 * dt;
-        L.x += ((DOCK.x - L.x) / d) * v;
-        L.z += ((DOCK.z - L.z) / d) * v;
+        if (iced()) { if ((L.up = (L.up || 0) + dt) > 0.45) { L.up = 0; splash(L.x, L.z, 0.35); sound.plop(0.4); G.suitor = null; go('idle'); break; } }      // 얼음 위로는 끌 수 없으니 구멍에서 들어 올린다
+        else { L.x += ((DOCK.x - L.x) / d) * v; L.z += ((DOCK.z - L.z) / d) * v; }
         if ((G.reelT -= dt) < 0) { G.reelT = 0.09; sound.reel(); if (Math.random() < 0.25) lake.ripple(L.x, L.z, 0.35); }
       }
       if (fromDock(L) < 1.15 && !busy) { G.suitor = null; go('idle'); }
@@ -982,7 +1019,8 @@ function step(dt) {
         F.t = F.run ? rnd(0.7, 1.3) * (0.6 + 0.4 * p) * (0.55 + 0.45 * F.stamina) : rnd(1.3, 2.3);
         if (F.run) { G.shake = 0.14; F.sway = rnd(-1, 1); splash(f.x, f.z, 0.7); }
       }
-      const dx = DOCK.x + 0.3 - f.x, dz = DOCK.z - 0.1 - f.z, d = Math.hypot(dx, dz) || 1, home = Math.atan2(dz, dx);
+      const H = L.hole, dx = (H ? H[0] : DOCK.x + 0.3) - f.x, dz = (H ? H[1] : DOCK.z - 0.1) - f.z, d = Math.hypot(dx, dz) || 1, home = Math.atan2(dz, dx);        // 언 호수에서는 드리운 구멍으로 끌어올린다
+      if (H && d < 0.6 && F.stamina > 0.42 && !run) { F.run = true; F.t = rnd(0.7, 1.2); F.sway = rnd(-1.4, 1.4); splash(f.x, f.z, 0.5); lake.ripple(H[0], H[1], 0.6); }        // 구멍 앞까지 왔다가도 힘이 남아 있으면 다시 달아난다
       let v = 0, dir = home;
       if (G.down && !run) { v = 3.2 / (0.6 + 0.4 * p); F.tension += (0.42 - F.tension) * Math.min(1, dt * 1.6); F.stamina -= (dt * 0.13) / p; }
       else if (G.down) { v = 0.6; dir = home + Math.PI; F.tension += dt * (0.5 + 0.32 * p) * (G.st < 1.2 ? 0.3 : 1); F.stamina -= dt * 0.2; }
@@ -992,7 +1030,7 @@ function step(dt) {
       F.stamina = Math.max(0, F.stamina);
       const nx = f.x + Math.cos(dir) * v * dt, nz = f.z + Math.sin(dir) * v * dt;
       if (depthAt(nx, nz) > 0.1 || height(nx, nz) < height(f.x, f.z) || (G.down && !run)) { f.x = nx; f.z = nz; }
-      const want = run ? dir : home, dh = clamp(turnTo(f.head, want), -dt * 9, dt * 9);
+      const want = run || (H && !G.down) ? dir : home, dh = clamp(turnTo(f.head, want), -dt * 9, dt * 9);
       f.head += dh + (run ? Math.sin(G.t * 24) * 0.09 : Math.sin(G.t * 9) * 0.02);
       f.bend = Math.sin(G.t * (run ? 17 : 7)) * (run ? 0.8 : 0.3);
       f.swim += dt * (run ? 20 : 8);
@@ -1008,7 +1046,7 @@ function step(dt) {
       lean = 0.35 + F.tension * 0.9;
       look = 1;
       if (F.tension >= 1) snap(f);
-      else if (d < 1.35) {
+      else if (H ? d < 0.6 && F.stamina <= 0.42 : d < 1.35) {
         f.landed = true;
         G.fight = null;
         splash(f.x, f.z, 1);
@@ -1071,6 +1109,7 @@ function step(dt) {
 
   lordStep(dt);
   slapStep(dt);
+  if (iced()) iceStep(dt);
   updateFish(dt);
   const ease = (r) => 1 - Math.exp(-dt * r);
   G.rod += (rod - G.rod) * ease(G.state === 'fly' ? 26 : 9);
@@ -1139,6 +1178,7 @@ function leap(sp, len, x, y, angle, flex, wag, flip, sea = null, flat = null) {
 function drawOver() {
   g.clearRect(0, 0, VW, VH);
   const L = G.lure, light = 0.45 + 0.55 * env.daylight, r = rodPx();
+  if (marks.length) drawMarks(light);
   // 뛰어오른 물고기
   for (const f of G.fish) if (f.jump?.climb) {
     const k = clamp(f.jump.t / CLIMB, 0, 1), [x, y] = climbAt(f.jump, k);
@@ -1166,6 +1206,11 @@ function drawOver() {
   else if (G.state === 'water' || G.state === 'fight' || G.state === 'duel') { [lx, ly] = project(L.x, 0, L.z); out = true; if (G.state === 'water') ly += Math.sin(G.t * 2.2) * 0.6; }
   // 줄: 팽팽할수록 붉어진다
   const T = G.fight ? G.fight.tension : 0, calm = `rgba(240,246,238,${0.3 + 0.35 * light})`;
+  if (out && G.fight && L.hole) { // 얼음 밑의 줄은 흐릿하게 비친다
+    const [hx, hy] = project(L.hole[0], 0, L.hole[1]);
+    pxCurve(hx, hy + 1, (hx + lx) / 2, (hy + ly) / 2 + 2, lx, ly, `rgba(214,244,250,${0.22 + 0.2 * light})`);
+    [lx, ly] = [hx, hy + 1];
+  }
   if (out) {
     const taut = G.fight ? 1 : G.down ? 0.75 : 0, c = T > 0.45 ? rgb([255, 226, 130], [255, 70, 50], clamp((T - 0.45) / 0.45, 0, 1)) : calm;
     pxCurve(r.tx, r.ty, (r.tx + lx) / 2 + (T > 0.6 ? Math.sin(G.t * 60) * 1.2 : 0), (r.ty + ly) / 2 + (1 - taut) * (G.state === 'fly' ? -5 : 13), lx, ly - (G.fight ? 0 : 3), c);

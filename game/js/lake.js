@@ -7,7 +7,7 @@ import { toon, shared } from '../vendor/noxe/engine/materials.js';
 import * as K from '../vendor/noxe/scenes/kit.js';
 import * as C from '../vendor/noxe/scenes/campsite-parts.js';
 import { land, skyClouds } from './nature.js';
-import { beyond, brim, height, look, setPlace } from './place.js';
+import { beyond, brim, height, look, openAt, setPlace } from './place.js';
 import { angler, part, solid } from './people.js';
 import { createBoards, picture } from './board.js';
 import { CATS } from './catart.js';
@@ -16,6 +16,7 @@ import { createSights } from './sights.js';
 import * as lakeSide from './dress-lake.js';
 import * as valleySide from './dress-valley.js';
 import * as beachSide from './dress-beach.js';
+import * as iceSide from './dress-ice.js';
 
 export const VIEW_W = 640, VIEW_H = 360;
 const PPU = 24;                                    // 3D 의 1 = 화면 24px (작을수록 넓게 보인다)
@@ -31,6 +32,7 @@ export const DOCK = { x: -9.3, z: 5.2, y: 0.34 };  // 낚시꾼이 앉은 나무
 const MOON = {
   lake: { x: [0.17, 0.85], y: [0.66, 0.93], clear: [0.77, 0.84] },
   valley: { x: [0.55, 0.92], y: [0.67, 0.895], clear: [0.76, 0.82] },                             // 후지산 어깨 너머에서 떠올라 오른쪽 구름바다로 진다
+  ice: { x: [0.12, 0.5], y: [0.62, 0.92], clear: [0.72, 0.8] },                                   // 숲 너머에서 떠올라 빙하 뒤로 진다
   beach: { x: [0.2, 0.74], y: [0.6, 0.91], clear: [0.65, 0.72] },                                 // 수평선에서 떠올라 화산섬 뒤로 진다
 };
 const RISE = 18.8, MOONTIME = 10.8, NIGHTS = 8;                   // 뜨는 시각, 떠 있는 시간, 초승달에서 그믐달까지 걸리는 밤
@@ -56,23 +58,25 @@ function seeThrough(material, pond) {
       if (vNxDepth > 1.5) discard;                                                   // 벼랑 너머에는 물이 없다
       float pdZ = dot(vNxWorld.xz, vec2(0.70711));                                  // 앞(+) ~ 뒤(-)
       float pdFar = smoothstep(1.0, -6.0, pdZ);
-      float pdA = nxNoise(vec3(vNxWorld.xz * 1.5, uTime * 0.7)), pdB = nxNoise(vec3(vNxWorld.zx * 1.9 + 7.0, uTime * 0.8));
-      vec3 pdC = pondAt(ivec2(gl_FragCoord.xy) + ivec2(floor(vec2((pdA - 0.5) * 3.2, (pdB - 0.5) * 1.9) + 0.5))); // 점 단위로 일렁임
+      float pdT0 = uTime * (1.0 - uPdIce), pdRough = 0.0;                            // 얼음은 일렁이지 않는다. 다만 고르지 않아 조금 비뚤게 비친다
+      float pdA = nxNoise(vec3(vNxWorld.xz * 1.5, pdT0 * 0.7)), pdB = nxNoise(vec3(vNxWorld.zx * 1.9 + 7.0, pdT0 * 0.8));
+      vec3 pdC = pondAt(ivec2(gl_FragCoord.xy) + ivec2(floor(vec2((pdA - 0.5) * 3.2, (pdB - 0.5) * 1.9) * (1.0 - 0.62 * uPdIce) + 0.5))); // 점 단위로 일렁임
+      if (uPdIce > 0.5) { vec4 pdI = pdFrozen(pdC, ivec2(gl_FragCoord.xy), uTime); pdC = pdI.rgb; pdRough = pdI.a; }
       pdC = -log(1.0 - min(pdC, vec3(0.94)));
       vec2 pdG = vNxWorld.xz * 1.5, pdCell = floor(pdG);                             // 빗방울 동그라미
       float pdS = nxHash(vec3(pdCell, 3.1)), pdT = fract(uTime * 0.9 + pdS);
       float pdR = abs(length(fract(pdG) - 0.5 - (vec2(nxHash(vec3(pdCell, 5.0)), nxHash(vec3(pdCell, 8.0))) - 0.5) * 0.4) - pdT * 0.4);
       pdC += vec3(0.35, 0.42, 0.45) * (1.0 - smoothstep(0.0, 0.06, pdR)) * (1.0 - pdT) * step(pdS, uRain * 1.2) * uRain;
-      float pdEdge = smoothstep(0.05, 0.13, vNxDepth) * (1.0 - smoothstep(-11.6, -13.2, pdZ));      // 먼바다에는 물속 그림이 없다
+      float pdEdge = max(uPdIce, smoothstep(0.05, 0.13, vNxDepth) * (1.0 - smoothstep(-11.6, -13.2, pdZ)));      // 먼바다에는 물속 그림이 없다
       outgoingLight = mix(outgoingLight, pdC + totalEmissiveRadiance, pdEdge);
       diffuseColor.a = mix(diffuseColor.a, 1.0, pdEdge);
       vec4 nxRp = uMirrorMatrix`);
-    swap('outgoingLight = mix(outgoingLight, nxRefl, nxRk);', 'outgoingLight = mix(outgoingLight, nxRefl, nxRk * mix(0.05, uPdShine, pdFar));');
+    swap('outgoingLight = mix(outgoingLight, nxRefl, nxRk);', 'outgoingLight = mix(outgoingLight, nxRefl, nxRk * mix(0.05, uPdShine, pdFar) * (1.0 - pdRough));');
   };
   material.customProgramCacheKey = () => 'nx-toon-pond';
 }
 
-const DRESS = { lake: lakeSide, valley: valleySide, beach: beachSide };
+const DRESS = { lake: lakeSide, valley: valleySide, beach: beachSide, ice: iceSide };
 const WHITE = new THREE.Color(1, 1, 1), MOONPATH = new THREE.Color(0.8, 0.88, 1.0), SUNPATH = new THREE.Color(1.0, 0.62, 0.3);
 
 export function createLake(canvas, pond, sound) {
@@ -226,6 +230,8 @@ export function createLake(canvas, pond, sound) {
     shared.uWindStrength.value = Math.min(1.1, env.cur.wind + 0.4 * breeze.now);
   }
 
+  /** 물결 동그라미. 언 호수에서는 구멍 안에서만 작게 인다 */
+  const ring = (x, z, size, life) => { if (openAt(x, z, 0.1)) S.rip.ring(x, z, env.time, look().holes ? Math.min(size, 0.42) : size, look().holes ? 1.2 : life); };
   const pose = { arm: 0, lean: 0, look: 0, happy: 0, yaw: 0, back: false };
   let yaw = 0, sky = null;
   const v3 = new THREE.Vector3();
@@ -276,8 +282,8 @@ export function createLake(canvas, pond, sound) {
     },
     /** 날씨를 서서히 바꾼다: 지금 하늘에서 새 하늘로 secs 초에 걸쳐 넘어간다 */
     changeSky(name, secs = 30) { env.setWeather(name); sky = { from: { ...env.cur }, to: { ...env.target }, t: 0, secs }; },
-    ripple(x, z, size = 1) { S.rip.ring(x, z, env.time, size, 1.9); },
-    splash(x, z, power = 0.7) { S.rip.ring(x, z, env.time, 0.7 + power * 0.8, 2.2); },
+    ripple(x, z, size = 1) { ring(x, z, size, 1.9); },
+    splash(x, z, power = 0.7) { ring(x, z, 0.7 + power * 0.8, 2.2); },
     /** 낚시꾼 손의 자리 [x, y, z] */
     hand() { S.man.arm.updateWorldMatrix(true, false); S.root.worldToLocal(S.man.arm.localToWorld(v3.set(0.32, 0, 0))); return [v3.x, v3.y, v3.z]; },
     get yaw() { return yaw; },

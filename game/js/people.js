@@ -9,6 +9,7 @@ const cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n), ball = 
 
 const straw = (band, brim = 0.27) => [part(cyl(brim, brim + 0.02, 0.04), '#c9ad72', 0, 0.09), part(cyl(0.12, 0.15, 0.12, 8), '#d4ba80', 0, 0.16), part(cyl(0.153, 0.155, 0.045, 8), band, 0, 0.125)];
 const HATS = {
+  ushanka: () => [part(cyl(0.165, 0.175, 0.17, 9), '#6a4a34', -0.01, 0.13), part(new THREE.BoxGeometry(0.09, 0.13, 0.25), '#efe6d6', 0.125, 0.115), part(new THREE.BoxGeometry(0.15, 0.2, 0.05), '#efe6d6', -0.02, -0.01, 0.15), part(new THREE.BoxGeometry(0.15, 0.2, 0.05), '#efe6d6', -0.02, -0.01, -0.15), part(cyl(0.16, 0.165, 0.03, 9), '#7d5a40', -0.01, 0.22)],
   captain: () => [part(cyl(0.16, 0.155, 0.07, 10), '#23345a', -0.01, 0.075), part(cyl(0.205, 0.165, 0.085, 10), '#fbf8ee', -0.015, 0.15), part(new THREE.BoxGeometry(0.13, 0.025, 0.2), '#1a2440', 0.15, 0.05), part(new THREE.BoxGeometry(0.02, 0.05, 0.06), '#f2c04a', 0.15, 0.085)],
   straw: () => straw('#a33f33'),
   beanie: () => [part(ball(0.155).scale(1, 0.95, 1), '#b8392f', -0.01, 0.08), part(cyl(0.162, 0.162, 0.07, 9), '#f0e2c4', -0.01, 0.06), part(ball(0.065, 0), '#f6ecd6', -0.01, 0.27)],
