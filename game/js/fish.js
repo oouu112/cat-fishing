@@ -205,7 +205,7 @@ export const SPECIES = [
   { id: 'sailfish', name: '돛새치', at: ['beach'], size: [110, 320], px: 64, depth: [0.6, 1], when: { dawn: 0.7, day: 0.9, dusk: 0.8, night: 0.05 }, sky: { clear: 1.3 }, leap: true, power: 1.65, star: 3,
     shape: { bill: 1, h: .13, adipose: 1, tail: 'fork', scale: 0, top: [.01,.004,.005,.03,.057,.053,.037,.021,.015], bot: [.01,.004,.004,.031,.055,.051,.036,.019,.014], fins: [[-1,.34,.8,.167,.216,.021,.024,1],[1,.68,.78,.046,.036,.01,.03],[1,.87,.91,.02,.02,.009,.028],[1,.41,.49,.076,.072,.05,.05],[1,.39,.47,.009,.023,.028,.05]] }, col: { back: '#1f3f9c', side: '#4f84dc', belly: '#eef4fa', fin: '#2f62e0', mark: '#8fd4ff', tail: '#2a4a9c' }, mark: 'tiger' },
   { id: 'hammerhead', name: '귀상어', at: ['beach'], size: [100, 380], px: 64, depth: [0.6, 1], when: { dawn: 0.6, day: 0.15, dusk: 0.9, night: 1.2 }, power: 1.65, star: 3,
-    shape: { bill: 2, h: .14, adipose: 1, tail: 'fork', scale: 0, top: [.013,.024,.045,.066,.067,.052,.033,.021,.021], bot: [.011,.02,.037,.052,.053,.041,.027,.017,.016], fins: [[-1,.35,.47,.113,.093,.021,.059],[1,.62,.71,.014,.011,0,.05]] }, col: { back: '#5f6f7c', side: '#84949f', belly: '#f6f8f8', fin: '#8495a2', mark: '#4a5966' }, mark: 'none' },
+    shape: { bill: 2, h: .14, adipose: 1, tail: 'fork', scale: 0, top: [.013,.024,.045,.066,.067,.052,.033,.021,.021], bot: [.011,.02,.037,.052,.053,.041,.027,.017,.016], fins: [[-1,.39,.52,.05,.2,.27,.3],[-1,.98,1.1,.04,.17,.3,.95],[1,.62,.71,.014,.011,0,.05]] }, col: { back: '#46596b', side: '#8498a8', belly: '#f6f8f8', fin: '#5b6f82', mark: '#35475a' }, mark: 'none' },
   { id: 'manta', name: '대왕쥐가오리', at: ['beach'], size: [150, 500], px: 66, depth: [0.5, 1], when: { dawn: 0.6, day: 0.6, dusk: 0.8, night: 0.8 }, leap: true, power: 1.6, star: 3,
     shape: { form: 'manta', h: .3, tail: 'none', scale: 0, top: [.02,.08,.13,.16,.15,.09,.04,.02,.012], bot: [.02,.06,.10,.11,.10,.06,.03,.016,.010], fins: [] }, col: { back: '#1c2438', side: '#2c3a54', belly: '#eef4fa', fin: '#34445e', mark: '#eef4fa' }, mark: 'none' },
   { id: 'yeonjun', name: '연준모치', at: ['ice'], size: [4, 9], px: 13, depth: [0.04, 0.4], when: { dawn: 2, day: 3.2, dusk: 1.6, night: 0.2 }, power: 0.35, star: 1,
@@ -442,24 +442,28 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
     return y * GRID + x;
   };
   const put = (u, v, c) => { cut(u); const o = at(v); if (o >= 0) grid[o] = mix(c, water, murk); };
-  const film = (k, j, rays, col = C.fin) => { const f = (k * rays) % 1; return mix(mix(col, water, 0.18 + 0.3 * j), edge, f < 0.3 ? 0.35 : 0); };
+  const film = (k, j, rays, col = C.fin) => { if (s.bill === 2) return mix(col, edge, j > 0.8 ? 0.3 : 0); const f = (k * rays) % 1; return mix(mix(col, water, 0.18 + 0.3 * j), edge, f < 0.3 ? 0.35 : 0); };
   if (s.whisker) for (const side of [1, -1]) for (let k = Math.ceil((s.whisker === 3 ? L * 0.13 : 2) * 2) - 1; k >= 0; k--) { const i = k * 0.5; put(-0.004 - (i * 0.55) / L, side * (W * 0.35 + i * 0.75 + Math.sin(phase * 0.5 + i * 0.5) * 0.5), edge); }
   if (s.bill === 1) for (let i = Math.floor(L * 0.27); i >= 0; i--) put(-i / L, 0, i < 3 ? C.back : mix(C.back, 0xcfe0f0, 0.35));                                              // 뾰족한 부리
   if (s.bill === 3) for (let i = Math.floor(L * 0.26); i >= 0; i--) for (let v = -Math.max(1, L * 0.034); v <= Math.max(1, L * 0.034); v += 0.5) put(-i / L, v, Math.abs(v) > L * 0.026 || i > L * 0.255 ? C.back : mix(C.back, C.side, 0.55));      // 납작한 주걱
-  if (s.bill === 2) { // 망치 머리: 양 끝에 눈
-    const span = L * 0.15;
-    for (const side of [1, -1]) { put(0.03, side * (span + 0.6), 0x0c1016); put(0.012, side * (span + 0.6), 0xe8d890); }
-    for (let i = Math.floor(L * 0.075 * 2); i >= 0; i--) for (let j = Math.floor(span * 2); j >= -span * 2; j--) { const v = j * 0.5, a = Math.abs(v) / span; if (i / (L * 0.15) < 1 - a * 0.25) put((i * 0.5) / L - 0.012 + 0.03 * a * a, v, mix(C.back, C.side, i < 2 ? 0.95 : 0.35)); }
+  const shark = s.bill === 2;
+  if (shark) { // 망치 머리: 사진에서 잰 테두리. 눈은 양쪽 맨 끝에 하나씩, 앞쪽으로 치우쳐 있다
+    const span = L * 0.165, neck = 0.36;
+    for (const side of [1, -1]) { put(0.042, side * (span + 0.3), 0x0c1016); if (L > 44) put(0.022, side * (span + 0.1), 0xcdd4d2); }
+    for (let j = Math.floor(span * 2); j >= -span * 2; j--) {
+      const v = j * 0.5, a = Math.abs(v) / span, end = Math.max(0, (a - 0.88) / 0.12) ** 2, f = 0.002 + 0.02 * a * a + 0.018 * end, b = 0.082 + 0.02 * a * a + 0.018 * Math.exp(-(((a - neck) / 0.1) ** 2)) - 0.016 * end, near = (v / span) * ch;
+      for (let u = b; u >= f; u -= 0.45 / L) put(u, v, tone(mix(C.back, C.side, u - f < 1 / L ? 0.75 : 0.22 + 0.2 * a), Math.round((1 + 0.14 * Math.exp(-(((near + 0.3) / 0.3) ** 2)) - 0.14 * smooth(0.4, 1, near) - (u > b - 0.8 / L ? 0.12 : 0)) * 10) / 10));
+    }
   }
   if (s.spike) for (let i = 0; i < L * 0.62; i += 3) for (const side of [1, -1]) { const q = i / (L * 0.72), w = Math.max(W * 0.2, W * (q < 0.3 ? Math.sqrt(Math.max(0, 1 - ((0.3 - q) / 0.315) ** 2)) : 1 - 0.8 * Math.pow((q - 0.3) / 0.7, 1.45))); put(0.05 + i / L, side * (w + 1.2), 0xfff4d8); }
-  if (L > 13 && s.bill !== 2) for (const side of [1, -1]) { if (L > 32) put(0.07, side * W * 0.62, 0xd9c98e); put(0.095, side * W * 0.62, 0x0c1016); }
+  if (L > 13 && !shark) for (const side of [1, -1]) { if (L > 32) put(0.07, side * W * 0.62, 0xd9c98e); put(0.095, side * W * 0.62, 0x0c1016); }
   // 등지느러미: 등줄기를 따라 돛처럼 서 있다. 비스듬히 내려다보므로 화면에서는 위로 솟아 보인다
   if (S && !s.eel) for (const [side, u0, u1, h0, h1, h2, lean] of s.fins) if (side < 0) {
     const n = Math.max(2, Math.round((u1 - u0) * L * 0.84 * 1.6));
     for (let i = 0; i <= n; i++) {
-      const k = i / n, tall = Math.min(5, Math.max(1, (k < 0.5 ? h0 + (h1 - h0) * k * 2 : h1 + (h2 - h1) * (k * 2 - 1)) * L * 0.42)), col = mix(C.fin, water, 0.1);
+      const k = i / n, tall = Math.min(shark ? 9 : 5, Math.max(1, (k < 0.5 ? h0 + (h1 - h0) * k * 2 : h1 + (h2 - h1) * (k * 2 - 1)) * L * 0.42)), col = mix(C.fin, water, 0.1);
       cut((u0 + (u1 - u0) * k) * 0.84);
-      for (let j = Math.ceil(tall) - 1; j >= 0; j--) { const b = bx + Math.sin(phase * 0.7 + k * 3) * 0.3 * j, a0 = ax - (lean || 0) * j * 0.8, x = Math.round(a0 * ch - b * sh) + HALF, y = Math.round((a0 * sh + b * ch) * SQUASH) + HALF - j; if (x < 0 || y < 1 || x >= GRID || y >= GRID || grid[y * GRID + x] !== -1) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; grid[y * GRID + x] = mix(j && j === Math.ceil(tall) - 1 ? mix(col, 0xffffff, 0.16) : (Math.round(k * n / 1.6) % 2 ? mix(col, edge, 0.3) : col), water, murk); }
+      for (let j = Math.ceil(tall) - 1; j >= 0; j--) { const b = bx + Math.sin(phase * 0.7 + k * 3) * 0.3 * j, a0 = ax - (lean || 0) * j * 0.8, x = Math.round(a0 * ch - b * sh) + HALF, y = Math.round((a0 * sh + b * ch) * SQUASH) + HALF - j; if (x < 0 || y < 1 || x >= GRID || y >= GRID || grid[y * GRID + x] !== -1) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; grid[y * GRID + x] = mix(j && j === Math.ceil(tall) - 1 ? mix(col, 0xffffff, 0.16) : (!shark && Math.round(k * n / 1.6) % 2 ? mix(col, edge, 0.3) : col), water, murk); }
     }
   }
   // 몸통: 등이 어둡고 옆구리로 갈수록 밝다
@@ -490,7 +494,7 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   if (!s.eel) {
     // 꼬리지느러미: 위에서 보면 얇고, 저을 때마다 넓게 보인다
     if (s.tail === 'sword') for (let i = Math.ceil(0.75 * L) - 1; i >= 0; i--) { const k = (i * 0.4) / L; put(0.96 + k, W * 0.4 * (1 - k * 2), k > 0.24 ? edge : mix(C.fin, water, 0.1)); }             // 길게 뻗은 칼
-    const len = { veil: 0.25, fan: 0.27 }[s.tail] || 0.19, n = Math.ceil(L * len * 1.8), wide = W * (s.bill === 2 ? 0.3 : 1 / (s.wide > 1.4 ? 1.7 : 1)) * ({ round: 0.75, sword: 0.75, fan: 1.25 }[s.tail] || 1) * (0.8 + 0.25 * Math.sin(phase)), fork = s.tail === 'fork' || s.tail === 'veil';
+    const len = { veil: 0.25, fan: 0.27 }[s.tail] || 0.19, n = Math.ceil(L * len * 1.8), wide = W * (shark ? 0.1 : 1 / (s.wide > 1.4 ? 1.7 : 1)) * ({ round: 0.75, sword: 0.75, fan: 1.25 }[s.tail] || 1) * (0.8 + 0.25 * Math.sin(phase)), fork = (s.tail === 'fork' && !shark) || s.tail === 'veil';
     for (let i = n; i >= 0; i--) {
       const k = i / n, w = W * 0.2 + wide * Math.pow(k, 0.9);
       cut(0.81 + k * len);
