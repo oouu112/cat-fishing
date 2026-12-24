@@ -4,7 +4,8 @@ import { createWidget } from './widget.js';
 import { createLake, DOCK, PAIL, UNIT, Z_SCALE, project, unproject } from './lake.js';
 import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond, HOLES, holeBy, openAt, cracked } from './place.js';
 import { createPond } from './pond.js';
-import { TANK, pics } from './pics.js';
+import { FISH, fishImage, loadSkins, pics } from './pics.js';
+import { KOI } from './koiart.js';
 import { breath, later, waiting } from './warm.js';
 import { SPECIES, byId, pickSpecies, phaseOf, weightOf, topLength, SQUASH, rollSize, LOW, gradeOf } from './fish.js';
 import { artSprite, fishSprite } from './sprite.js';
@@ -18,7 +19,7 @@ import { keep, loadSave, writeSave, record, jot } from './shop.js';
 import { HOMES, createHome } from './home.js';
 import { fillBasket, emptyBasket, photoOf, keepPhoto, seeSight } from './idle.js';
 import { sightById } from './sights.js';
-import { child, koiFish, koiLength, kindById, kindOf, solid, wildKoi } from './koi.js';
+import { child, kindById, kindOf, koiAhead, koiFish, koiLength, koiPlain, solid, wildKoi } from './koi.js';
 import { catchKoi, cmOf, hatch, koiAt, koiBy, ripe, scene, startPond, tendPond } from './breed.js';
 
 import { LORDS, TIRED, TRACES, findTrace, isDue, lordAway, lordById, lordOf, lordTime, needOf, winLord } from './lord.js';
@@ -583,6 +584,7 @@ function hook(f) {
   f.hooked = true;
   f.mode = 'hooked';
   G.suitor = null;
+  if (!G.auto) f.sp.koi ? koiAhead() : pics.ahead(f.sp.id);      // 카드에 쓸 그림을 미리
   G.fight = { f, stamina: 1, run: true, t: rnd(0.5, 0.9), tension: 0.25, clickT: 0, splashT: 0, sway: rnd(0, 6) };
   G.shake = 0.2;
   if (!G.auto) done('bite');
@@ -1154,18 +1156,22 @@ function pxCurve(x0, y0, cx, cy, x1, y1, c) {
   }
 }
 const rgb = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
-/** 수족관 그림. 아직이면 false */
-const arts = {}, artOf = (id) => { if (!TANK[id]) return false; const im = (arts[id] ||= Object.assign(new Image(), { src: 'data:image/png;base64,' + TANK[id][2] })); return im.complete && im.naturalWidth ? im : false; };
+/** 뛰어오르는 그림의 바탕: 도감에 쓰는 세밀한 그림. 아직 못 받았으면 null */
+function bodyArt(sp) {
+  if (!pics.ready) return null;
+  if (sp.koi) { const c = koiPlain(sp.genes, 'mini'); return c && [c, KOI.mini[0], KOI.mini[1], KOI.mini[4], KOI.mini[5]]; }
+  const [w, h, , ex, ey] = FISH[sp.id].small, im = fishImage(sp.id, 'small');
+  return im.complete && im.naturalWidth ? [im, w, h, ex, ey] : null;
+}
 /** 공중의 물고기. 자세마다 점을 새로 찍고, sea 를 주면 수면 아래는 그리지 않는다. */
 const poses = new Map(), SHADE = '#10242e';      // SHADE: 아직 정체를 모르는 히든 물고기
 function leap(sp, len, x, y, angle, flex, wag, flip, sea = null, flat = null) {
-  const a = Math.round(angle * 8) / 8, b = Math.round(flex * 4) / 4, w = Math.round(wag * 2) / 2, key = [sp.id, len, a, b, w, flip, flat].join();
+  const a = Math.round(angle * 8) / 8, b = Math.round(flex * 4) / 4, w = Math.round(wag * 2) / 2, art = bodyArt(sp), key = [sp.id, len, a, b, w, flip, flat, !art].join();
   let pic = poses.get(key);
   if (!pic) {
-    const art = sp.shape.form || sp.shape.wing || sp.shape.bill ? artOf(sp.id) : null;
-    if (art === false && sp.shape.form) return;                                   // 그림을 아직 받지 못했다
+    if (!art && sp.shape.form) return;                                            // 그림을 아직 받지 못했다
     if (poses.size > 80) poses.clear();
-    poses.set(key, (pic = art ? artSprite(art, TANK[sp.id], len, { angle: a, flex: b, flip, flat }) : fishSprite(sp, len, { angle: a, flex: b, wag: w, flip, flat })));
+    poses.set(key, (pic = art ? artSprite(art, len, { angle: a, flex: b, wag: w * 0.8, flip, flat }) : fishSprite(sp, len, { angle: a, flex: b, wag: w, flip, flat })));
   }
   const px = Math.round(x) - pic.cx, py = Math.round(y) - pic.cy, h = sea === null ? pic.height : Math.min(pic.height, Math.round(sea) - py);
   if (h <= 0) return;
@@ -1353,7 +1359,8 @@ if (widget.small) hands.play = -1e9;
 for (const [title, sub] of said) ui.toast({ title, sub, hot: true });
 widget.begin(came);
 requestAnimationFrame(loop);
-pics.load().then(furnish, () => {});                                          // 도감, 상점, 주인의 그림은 화면이 뜬 다음에 받는다
+loadSkins().catch(() => {});                                                  // 헤엄치는 물고기의 살갗, 그다음에 도감과 상점과 주인의 그림. 모두 화면이 뜬 다음에 받는다
+pics.load().then(furnish, () => {});
 later(() => lake.ready(true), ...sound.chores, () => warmGiant(lordOf(place()).id));                 // 비와 눈, 소리, 주인은 그다음에 틈틈이
 
 // 만드는 동안 살펴보기 위한 손잡이

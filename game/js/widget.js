@@ -276,9 +276,9 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
     g.save();
     g.globalAlpha = Math.min(1, age * 5, (5 - age) * 2.5);
     g.font = "24px Galmuri11, 'Galmuri11 Full', sans-serif";
-    const pic = n.pic, pw = pic ? pic.width * 2 : 0, wide = Math.max(g.measureText(n.title).width, g.measureText(n.sub).width), w = 24 + (pw ? pw + 16 : 0) + wide + 12;
+    const pic = n.pic?.plain || n.pic, z = n.pic?.plain ? 1 : 2, pw = pic ? pic.width * z : 0, wide = Math.max(g.measureText(n.title).width, g.measureText(n.sub).width), w = 24 + (pw ? pw + 16 : 0) + wide + 12;
     g.fillStyle = 'rgba(23,32,44,.78)'; g.fillRect(16, 16, w, 92);
-    if (pic) g.drawImage(pic, 28, 62 - pic.height, pw, pic.height * 2);
+    if (pic) g.drawImage(pic, 28, 62 - (pic.height * z) / 2, pw, pic.height * z);
     g.textBaseline = 'middle';
     g.fillStyle = '#fbf1d8'; g.fillText(n.title, 28 + (pw ? pw + 16 : 0), 46); g.fillStyle = '#d9cfb4'; g.fillText(n.sub, 28 + (pw ? pw + 16 : 0), 80);
     g.restore();

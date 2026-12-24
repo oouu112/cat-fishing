@@ -13,6 +13,8 @@
 // shape   wide 위에서 본 몸의 굵기(배), wing 1 날치의 날개 2 줄무늬 부채, bill 1 뾰족한 부리 2 망치 머리 3 납작한 주걱, spike 가시, form 따로 그리는 모습 (ray 가오리, manta, flat 넙치, mola 개복치, horse 해마, dragon 해룡)
 // glow    은은하게 빛나는 색
 
+import { PROFILE } from './skins.js';
+
 export const SPECIES = [
   { id: 'songsari', name: '송사리', size: [2.5, 4.5], px: 11, depth: [0.05, 0.3], when: { dawn: 2.5, day: 4, dusk: 2, night: 0.3 }, power: 0.35, star: 1,
     shape: { h: .19, tail: 'soft', scale: .021, top: [.024,.046,.056,.064,.067,.064,.054,.042,.038], bot: [.01,.038,.071,.1,.105,.082,.055,.039,.038], fins: [[-1,.79,.87,.061,.065,.033,.04],[1,.55,.86,.069,.064,.041,.032],[1,.42,.51,.034,.031,.01,.05]] }, col: { back: '#8f8460', side: '#ddd4b2', belly: '#f7f2e0', fin: '#dcd5ba', mark: '#59513a' }, mark: 'line' },
@@ -376,6 +378,38 @@ function pattern(sp, C, c, u, v, L) {
 }
 
 // ---------------------------------------------------------------- 수면 아래로 비치는 모습 (비스듬히 내려다본 물고기)
+// ---- 살갗: 도감 그림과 같은 모형에서 편 등과 옆구리의 색 (art/skins.webp). 받기 전에는 아래의 pattern 으로 그린다
+const SKIN_U = 64, SKIN_V = 10, skins = {}, fitted = new Map();
+const CRISP = new Set('spots leopard speck dots clown zebra rungs stripes belts tiger star aurora marble maze plates row swiri mask moor cape'.split(' '));      // 점과 줄이 또렷해야 하는 무늬는 화면의 점에 맞춰 그리는 pattern 이 더 곱다
+/** 받은 그림의 점(RGBA)을 종마다 나눠 둔다 */
+export function wearSkins(data) {
+  Object.entries(PROFILE).forEach(([id, prof], n) => {
+    const tex = new Int32Array(SKIN_U * SKIN_V);
+    for (let i = 0; i < tex.length; i++) { const o = (n * tex.length + i) * 4; tex[i] = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2]; }
+    skins[id] = { tex, prof: [...prof].map((c) => parseInt(c, 36) / 35) };
+  });
+  fitted.clear();
+}
+/** 그 물고기의 점 수에 맞춰 줄인 살갗. 점마다 덮는 색 가운데 둘레와의 차이를 살린 하나를 골라, 줄여도 점무늬가 흐려지지 않는다 */
+function skinOf(id, nu, nv) {
+  const key = id + nu + '/' + nv;
+  if (fitted.has(key)) return fitted.get(key);
+  const { tex } = skins[id], sum = new Float32Array(nu * nv * 3), out = new Int32Array(nu * nv);
+  for (let r = 0; r < nv; r++) for (let i = 0; i < nu; i++) {
+    let n = 0;
+    const o = (r * nu + i) * 3;
+    for (let y = Math.floor((r * SKIN_V) / nv); y < Math.max(((r + 1) * SKIN_V) / nv, 1); y++) for (let x = Math.floor((i * SKIN_U) / nu); x < ((i + 1) * SKIN_U) / nu; x++) { const c = tex[y * SKIN_U + x]; n++; sum[o] += c >> 16; sum[o + 1] += (c >> 8) & 255; sum[o + 2] += c & 255; }
+    for (let k = 0; k < 3; k++) sum[o + k] /= n;
+  }
+  for (let r = 0; r < nv; r++) for (let i = 0; i < nu; i++) {
+    const o = r * nu + i, want = [0, 1, 2].map((k) => { let m = 0; for (const d of [-2, -1, 1, 2]) m += sum[(r * nu + Math.max(0, Math.min(nu - 1, i + d))) * 3 + k]; return sum[o * 3 + k] + (sum[o * 3 + k] - m / 4) * 1.2; });
+    let best = 1e9;
+    for (let y = Math.floor((r * SKIN_V) / nv); y < Math.max(((r + 1) * SKIN_V) / nv, 1); y++) for (let x = Math.floor((i * SKIN_U) / nu); x < ((i + 1) * SKIN_U) / nu; x++) { const c = tex[y * SKIN_U + x], e = ((c >> 16) - want[0]) ** 2 + (((c >> 8) & 255) - want[1]) ** 2 * 1.6 + ((c & 255) - want[2]) ** 2 * 0.7; if (e < best) { best = e; out[o] = c; } }
+  }
+  if (fitted.size > 400) fitted.clear();
+  fitted.set(key, out);
+  return out;
+}
 export const SQUASH = 0.62;                       // 앞뒤 방향은 비스듬히 보이므로 이만큼 눌러 그린다
 const GRID = 128, HALF = GRID / 2, grid = new Int32Array(GRID * GRID).fill(-1);
 
@@ -394,6 +428,9 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   const edge = mix(C.back, 0x0b1420, K ? 0.62 : 0.55), ch = Math.cos(heading), sh = Math.sin(heading);
   const W = (s.eel ? L * (sp.id === 'imugi' ? 0.045 : sp.id === 'gomchi' ? 0.05 : 0.032) : Math.max(1.3, L * (s.whisker === 3 ? 0.095 : 0.05 + 0.115 * s.h))) * (s.wide || 1);
   if (s.form) return special(sp, L, heading, phase, bend, murk, water, C, edge, out);
+  const S = skins[K ? 'carp' : sp.id], nu = Math.max(8, Math.round(L * (s.eel ? 1 : 0.84))), nv = Math.max(3, Math.min(SKIN_V, Math.ceil(W))), skin = S && !K && !CRISP.has(sp.mark) ? skinOf(sp.id, nu, nv) : null;
+  /** 코에서 q(0..1) 자리의 몸통 반폭 */
+  const girth = s.eel ? (q) => W * Math.min(1, 0.55 + q * 6, 1.6 - q * 1.35) : S ? (q) => { const g = Math.min(16.999, Math.max(0, q * 18 - 0.5)), i = Math.floor(g); return Math.max(W * 0.2, W * (S.prof[i] + (S.prof[i + 1] - S.prof[i]) * (g - i))); } : (q) => Math.max(W * 0.2, W * (q < 0.3 ? Math.sqrt(1 - ((0.3 - q) / 0.315) ** 2) : 1 - 0.8 * Math.pow((q - 0.3) / 0.7, 1.45)));
   // 위에 덮이는 것부터 거꾸로 그린다: 이미 칠한 점은 건너뛰므로 점마다 색을 한 번만 구한다
   let ax = 0, bx = 0, x0 = GRID, x1 = -1, y0 = GRID, y1 = -1;
   const cut = (u) => { ax = L / 2 - u * L; bx = Math.sin(u * (s.eel ? 8 : 3.4) - phase) * L * (s.eel ? 0.075 : 0.05) * (0.15 + u * u * 1.5) + bend * u * u * L * 0.32; };      // u 코(0)~꼬리(1) 자리의 한 토막
@@ -416,11 +453,20 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   }
   if (s.spike) for (let i = 0; i < L * 0.62; i += 3) for (const side of [1, -1]) { const q = i / (L * 0.72), w = Math.max(W * 0.2, W * (q < 0.3 ? Math.sqrt(Math.max(0, 1 - ((0.3 - q) / 0.315) ** 2)) : 1 - 0.8 * Math.pow((q - 0.3) / 0.7, 1.45))); put(0.05 + i / L, side * (w + 1.2), 0xfff4d8); }
   if (L > 13 && s.bill !== 2) for (const side of [1, -1]) { if (L > 32) put(0.07, side * W * 0.62, 0xd9c98e); put(0.095, side * W * 0.62, 0x0c1016); }
+  // 등지느러미: 등줄기를 따라 돛처럼 서 있다. 비스듬히 내려다보므로 화면에서는 위로 솟아 보인다
+  if (S && !s.eel) for (const [side, u0, u1, h0, h1, h2, lean] of s.fins) if (side < 0) {
+    const n = Math.max(2, Math.round((u1 - u0) * L * 0.84 * 1.6));
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, tall = Math.min(5, Math.max(1, (k < 0.5 ? h0 + (h1 - h0) * k * 2 : h1 + (h2 - h1) * (k * 2 - 1)) * L * 0.42)), col = mix(C.fin, water, 0.1);
+      cut((u0 + (u1 - u0) * k) * 0.84);
+      for (let j = Math.ceil(tall) - 1; j >= 0; j--) { const b = bx + Math.sin(phase * 0.7 + k * 3) * 0.3 * j, a0 = ax - (lean || 0) * j * 0.8, x = Math.round(a0 * ch - b * sh) + HALF, y = Math.round((a0 * sh + b * ch) * SQUASH) + HALF - j; if (x < 0 || y < 1 || x >= GRID || y >= GRID || grid[y * GRID + x] !== -1) continue; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; grid[y * GRID + x] = mix(j && j === Math.ceil(tall) - 1 ? mix(col, 0xffffff, 0.16) : (Math.round(k * n / 1.6) % 2 ? mix(col, edge, 0.3) : col), water, murk); }
+    }
+  }
   // 몸통: 등이 어둡고 옆구리로 갈수록 밝다
   const end = s.eel ? 1 : 0.84, steps = Math.ceil(L * 1.8);
   for (let i = Math.floor(steps * end); i >= 0; i--) {
     const u = i / steps, q = u / end;
-    const w = s.eel ? W * Math.min(1, 0.55 + q * 6, 1.6 - q * 1.35) : Math.max(W * 0.2, W * (q < 0.3 ? Math.sqrt(1 - ((0.3 - q) / 0.315) ** 2) : 1 - 0.8 * Math.pow((q - 0.3) / 0.7, 1.45)));
+    const w = girth(q);
     cut(u);
     for (let k = Math.floor(w * 4 + 1e-9); k >= 0; k--) {
       const v = -w + k * 0.5, o = at(v);
@@ -432,11 +478,12 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
         c = K.tex[Math.min(48, Math.max(0, Math.round(r * 15.5 + 24))) * 96 + Math.min(95, Math.floor(q * 96))];
         if (K.metal && Math.abs(near + 0.28) < 0.2) c = mix(c, 0xffffff, 0.42);
         if ((K.metal || K.gem) && hash(Math.floor(u * L * 0.6), Math.floor(v * 0.8) + Math.floor(phase * 1.5)) > (K.gem ? 0.88 : 0.95)) c = 0xffffff;
-      } else c = pattern(sp, C, c, q, a * 1.05 - 0.72, L);
+      } else if (skin) c = mix(skin[Math.min(nv - 1, Math.floor(a * nv)) * nu + Math.min(nu - 1, Math.floor(q * nu))], c, near > 0.72 ? 0.45 : 0.28);
+      else c = pattern(sp, C, c, q, a * 1.05 - 0.72, L);
       if (s.scale > 0.03 && q > 0.26 && q < 0.95 && (Math.floor(u * L) + Math.round(v)) % 3 === 0) c = mix(c, edge, 0.2);
       let lit = 1 + 0.2 * Math.exp(-(((near + 0.28) / 0.2) ** 2)) - 0.16 * smooth(0.45, 1, near);   // 등에 어린 빛
       if (q > 0.225 && q < 0.255 && a > 0.4 && !s.eel) lit *= 0.72;                                  // 아가미
-      if (a < 0.16 && q > 0.36 && q < 0.68 && !s.eel) lit *= 0.76;                                   // 등지느러미
+      if (a < 0.16 && q > 0.36 && q < 0.68 && !s.eel && !S) lit *= 0.76;                             // 등지느러미
       grid[o] = mix(tone(c, Math.round(lit * 10) / 10), water, murk);
     }
   }
