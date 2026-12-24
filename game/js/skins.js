@@ -92,7 +92,7 @@ export const PROFILE = {
   tuna: 'fqvyzzzyxvrolheb97',
   napoleon: 'fqvyzzzyxvrolheb97',
   sailfish: 'fqvyzzzyxvrolheb97',
-  hammerhead: 'fqvyzzzyxvrolheb97',
+  hammerhead: 'ssuwxzzzywtqmifc97',
   goldfish: 'fqvyzzzyxvrolheb97',
   yeonjun: 'fqvyzzzyxvrolheb97',
   stickle: 'fqvyzzzyxvrolheb97',

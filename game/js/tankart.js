@@ -93,7 +93,7 @@ export const TANK = {
   tuna: [254, 112],
   napoleon: [240, 128],
   sailfish: [268, 133],
-  hammerhead: [268, 101],
+  hammerhead: [268, 82],
   sunfish: [120, 174],
   bluespot: [158, 96],
   manta: [243, 164],
