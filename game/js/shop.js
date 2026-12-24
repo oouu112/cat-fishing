@@ -1,13 +1,13 @@
 // 상점: 파는 물건과 저장. 물건은 모두 꾸미기용이라 낚시에는 영향을 주지 않는다.
 import { SPECIES, byId, crownOf, gradeOf, livesIn } from './fish.js';
 import { PLACES } from './place.js';
-import { cleanKoi, startPond } from './breed.js';
+import { cleanKoi, koiAt, seatsOf, startPond, tameIn } from './breed.js';
 import { cleanLord, lordById } from './lord.js';
 import { HOMES, fitsHome } from './home.js';
 
 export const TABS = [['go', '집과 여행'], ['prop', '자리 꾸미기'], ['bob', '찌'], ['hat', '모자'], ['cat', '고양이']];
 export const ITEMS = [
-  { id: 'bowl', tab: 'go', name: '작은 어항', price: 20, note: '작은 물고기를 3마리까지 데려와요' },
+  { id: 'bowl', tab: 'go', name: '작은 어항', price: 20, note: '금붕어가 알을 낳는 어항이에요' },
   { id: 'yard', tab: 'go', name: '마당 연못', price: 60, need: 'bowl', note: '비단잉어가 알을 낳는 연못이에요' },
   { id: 'tank', tab: 'go', name: '거실 수족관', price: 480, need: 'yard', note: '아무리 큰 물고기도 16마리까지' },
   { id: 'valley', tab: 'go', name: '산골 계곡', price: 250, note: '구름 위, 후지산이 보이는 못이에요' },
@@ -86,6 +86,8 @@ export function loadSave() {
   if (!(Number.isInteger(s.moon) && s.moon >= 0 && s.moon < 8)) s.moon = 0;
   for (const id in s.sights) if (!isObj(s.sights[id])) delete s.sights[id];
   s.koi = cleanKoi(old.koi);
+  s.gold = cleanKoi(old.gold, 'gold');
+  koiAt(s.gold, 'bowl').slice(Math.max(0, seatsOf(s, s.gold))).forEach((k) => { k.at = 'box'; });      // 어항에 자리가 모자라면 보관함으로
   s.lord = cleanLord(old.lord);
   return s;
 }
@@ -117,14 +119,14 @@ export function buy(s, it) {
   s.coins -= it.price;
   s.own[it.id] = 1;
   if (it.id === 'yard') { s.home = 'yard'; startPond(s); }                 // 연못에는 잉어 두 마리가 함께 온다
-  else if (HOMES[it.id]) { s.home = it.id; const away = new Set(Object.values(s.fish).flat()); s.fish[it.id] = Object.keys(s.log).filter((id) => fitsHome(it.id, byId[id]) && !away.has(id)).slice(0, HOMES[it.id].seats); }   // 새집에는 잡아 둔 물고기부터 데려온다
+  else if (HOMES[it.id]) { s.home = it.id; const away = new Set(Object.values(s.fish).flat()); s.fish[it.id] = Object.keys(s.log).filter((id) => fitsHome(it.id, byId[id]) && !away.has(id)).slice(0, it.id === 'bowl' ? 2 : HOMES[it.id].seats); if (it.id === 'bowl') startPond(s, s.gold); }   // 새집에는 잡아 둔 물고기부터 데려온다. 어항에는 금붕어 두 마리도 함께 온다
   else toggle(s, it);
   return true;
 }
 /** 물고기를 집에 넣거나 뺀다. 한 마리는 한 집에만 산다. 자리가 없으면 false */
 export function moveFish(s, home, id) {
   if (s.fish[home].includes(id)) { s.fish[home] = s.fish[home].filter((q) => q !== id); return true; }
-  if (s.fish[home].length + (home === 'tank' ? s.koi.list.filter((k) => k.at === 'tank').length : 0) >= HOMES[home].seats) return false;
+  if (s.fish[home].length + tameIn(s, home) >= HOMES[home].seats) return false;
   for (const k in s.fish) s.fish[k] = s.fish[k].filter((q) => q !== id);
   s.fish[home].push(id);
   return true;

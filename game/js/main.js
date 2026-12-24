@@ -5,7 +5,6 @@ import { createLake, DOCK, PAIL, UNIT, Z_SCALE, project, unproject } from './lak
 import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond, HOLES, holeBy, openAt, cracked } from './place.js';
 import { createPond } from './pond.js';
 import { FISH, fishImage, loadSkins, pics } from './pics.js';
-import { KOI } from './koiart.js';
 import { breath, later, waiting } from './warm.js';
 import { SPECIES, byId, pickSpecies, phaseOf, weightOf, topLength, SQUASH, rollSize, LOW, gradeOf } from './fish.js';
 import { artSprite, fishSprite } from './sprite.js';
@@ -19,8 +18,9 @@ import { keep, loadSave, writeSave, record, jot } from './shop.js';
 import { HOMES, createHome } from './home.js';
 import { fillBasket, emptyBasket, photoOf, keepPhoto, seeSight } from './idle.js';
 import { sightById } from './sights.js';
-import { child, kindById, kindOf, koiAhead, koiFish, koiLength, koiPlain, solid, wildKoi } from './koi.js';
-import { catchKoi, cmOf, hatch, koiAt, koiBy, ripe, scene, startPond, tendPond } from './breed.js';
+import { artOf, child, kindById, kindOf, koiAhead, koiFish, koiLength, koiPlain, solid, wildKoi } from './koi.js';
+import { goldChild, goldOf, wildGold } from './gold.js';
+import { bookOf, catchKoi, cmOf, hatch, koiAt, koiBy, ripe, scene, startPond, tagOf, tendPond } from './breed.js';
 
 import { LORDS, TIRED, TRACES, findTrace, isDue, lordAway, lordById, lordOf, lordTime, needOf, winLord } from './lord.js';
 import { createGiant, warmGiant } from './giant.js';
@@ -198,7 +198,7 @@ const veils = () => { for (const f of G.fish) f.veil = !!f.sp.hidden && !save.lo
 // ---------------------------------------------------------------- 색깔 연못
 /** 깨어날 때가 된 알을 깨운다 */
 function wakeEgg() {
-  const got = ui.bornOpen ? null : hatch(save);
+  const K = bookOf(save, ui.now === 'home' ? save.home : save.view), got = ui.bornOpen || !K ? null : hatch(save, K);
   if (!got) return;
   if (got.packed) { sound.no(); return ui.toast({ egg: true, title: '보관함까지 가득 찼어요', sub: '자리를 비우면 알이 깨어나요' }); }
   store();
@@ -206,39 +206,60 @@ function wakeEgg() {
   mingle();
   ui.born(got);
 }
-/** 연못의 시간을 보내고, 달라진 것이 있으면 화면에 알린다 */
-let nest = '';
+/** 연못과 어항의 시간을 보내고, 달라진 것이 있으면 화면에 알린다 */
+const nest = {}, NEWS = { bowl: ['작은 어항에 금붕어 두 마리가 왔어요', '작은 어항에서 깨워 주세요'], yard: ['마당 연못에 비단잉어 두 마리가 왔어요', '마당 연못에서 깨워 주세요'] };
 function pondTime(sec) {
-  if (!save.own.yard) return;
-  if (startPond(save)) { store(); ui.toast({ koi: save.koi.list[0].g, title: '마당 연못에 비단잉어 두 마리가 왔어요', sub: '함께 두면 알을 낳아요' }); }
-  const before = ripe(save.koi);
-  tendPond(save, sec);
-  const K = save.koi, now = ripe(K), sign = [K.eggs.length, now, K.list.length, K.pair].join();
-  if (sign === nest) return;
-  if (nest !== '' && now > before && !indoors() && !ui.now) { ui.toast({ egg: true, title: '알이 깨어나려고 해요', sub: '마당 연못에서 깨워 주세요' }); sound.nibble(); }
-  nest = sign;
+  let moved = false;
+  for (const at in NEWS) if (save.own[at]) {
+    const K = bookOf(save, at);
+    if (startPond(save, K)) { store(); ui.toast({ koi: K.list[0].g, title: NEWS[at][0], sub: '함께 두면 알을 낳아요' }); }
+    const before = ripe(K);
+    tendPond(save, sec, K);
+    const now = ripe(K), was = nest[at];
+    nest[at] = [K.eggs.length, now, K.list.length, K.pair].join();
+    if (nest[at] === was) continue;
+    moved = true;
+    if (was !== undefined && now > before && !indoors() && !ui.now) { ui.toast({ egg: true, title: '알이 깨어나려고 해요', sub: NEWS[at][1] }); sound.nibble(); }
+  }
+  if (!moved) return;
   furnish();
   ui.pondChanged();
 }
-/** 놓아준 비단잉어들이 호수를 함께 헤엄친다. 방금 낚였던 아이는 잠시 쉬었다 돌아온다 */
+/** 놓아준 비단잉어와 금붕어들이 호수를 함께 헤엄친다. 방금 낚였던 아이는 잠시 쉬었다 돌아온다 */
 const rest = {};
 function mingle(limit = 8) {
-  const K = save.koi, here = new Set();
-  for (const f of G.fish) if (f.who?.i) { if (koiBy(K, f.who.i)?.at !== 'lake') f.leaving = true; else here.add(f.who.i); }
+  const here = new Set();
+  for (const f of G.fish) if (f.who?.i) { const K = f.who.gold ? save.gold : save.koi; if (koiBy(K, f.who.i)?.at !== 'lake') f.leaving = true; else here.add(tagOf(K, f.who.i)); }
   if (place() !== 'lake') return;
-  for (const k of koiAt(K, 'lake').reverse()) if (here.size < limit && !here.has(k.i) && !(rest[k.i] > G.t)) { here.add(k.i); G.fish.push(koiSwim(k.g, cmOf(K, k), { who: { i: k.i }, pet: true })); }
+  for (const K of [save.koi, save.gold]) for (const k of koiAt(K, 'lake').reverse()) { const tag = tagOf(K, k.i); if (here.size < limit && !here.has(tag) && !(rest[tag] > G.t)) { here.add(tag); G.fish.push(koiSwim(k.g, cmOf(K, k), { who: { i: k.i, gold: K === save.gold }, pet: true })); } }
 }
-/** 호수에서 헤엄치는 비단잉어 한 마리 */
-function koiSwim(genes, cm, more) { const sp = koiFish(genes); return fishOf(sp, 0.5, haunt(sp), { cm, len: koiLength(cm) * 1.04, ...more }); }
+/** 호수에서 헤엄치는 비단잉어나 금붕어 한 마리 */
+function koiSwim(genes, cm, more) { const sp = koiFish(genes); return fishOf(sp, 0.5, haunt(sp), { cm, len: genes.f ? topLength(byId.goldfish, clamp((cm - 4) / 12, 0, 1)) : koiLength(cm) * 1.04, ...more }); }
+/** 그 종 한 마리. 금붕어는 붉은 것, 흰 것, 검은 것 가운데 하나로 나온다 */
+function swimmer(sp, k, at, more = {}) {
+  if (sp.id !== 'goldfish') return fishOf(sp, k, at, more);
+  const g = wildGold();
+  return { ...koiSwim(g, sp.size[0] + (sp.size[1] - sp.size[0]) * k, { who: { g, gold: true }, ...more }), x: at.x, z: at.z };
+}
 
 /** 개발자 모드에서 고른 일 */
 function developer(what, v) {
   if (what === 'coins') save.coins = v < 0 ? 0 : save.coins + v;
   if (what === 'fish' && v.how === 'log') { const had = save.coins; record(save, byId[v.id], v.cm); save.coins = had; veils(); }
-  if (what === 'fish' && v.how === 'water') { const at = haunt(byId[v.id], { x: rnd(-3, 5), z: rnd(-1, 4) }); G.fish.push(fishOf(byId[v.id], v.k, at, { pet: true })); }
+  if (what === 'fish' && v.how === 'water') { const at = haunt(byId[v.id], { x: rnd(-3, 5), z: rnd(-1, 4) }); G.fish.push(swimmer(byId[v.id], v.k, at, { pet: true })); }
   if (what === 'away') { fillBasket(save, v, place()); pondTime(v); }
   if (what === 'wild') { save.own.bowl = save.own.yard = 1; pondTime(1); const K = save.koi; for (const id in solid) if (koiAt(K, 'yard').length < 8) { const g = solid[id](); K.list.push({ i: K.n++, g, max: 72, b: K.t - 30000, at: 'yard', p: null }); K.kinds[id] ||= { n: 1, g }; } pondTime(0.01); }
   if (what === 'pond') { save.own.bowl = save.own.yard = 1; pondTime(v); }
+  if (what === 'bowl') { save.own.bowl = 1; pondTime(v); }
+  if (what === 'wildgold') { save.own.bowl = 1; pondTime(1); for (const id of ['gred', 'gwhite', 'gblack']) catchKoi(save, { g: goldOf(id) }, rnd(9, 13), save.gold, null); pondTime(0.01); }
+  if (what === 'roe') {
+    save.own.bowl = 1;
+    pondTime(1);
+    const K = save.gold, any = () => goldOf(['gred', 'gwhite', 'gblack', 'gpetal', 'glemon'][Math.floor(Math.random() * 5)]);
+    if (K.eggs.length >= 2) K.eggs.pop();
+    K.eggs.unshift({ g: v ? goldOf(v) : goldChild(any(), any()), r: 0, p: null });
+    pondTime(0.01);
+  }
   if (what === 'egg') {
     save.own.bowl = save.own.yard = 1;
     pondTime(1);
@@ -405,9 +426,9 @@ function haunt(sp, near = null) {
 /** 언 호수의 물고기는 이따금 빛과 바람이 드는 구멍 밑으로 모인다 */
 function byHole(f) { const [x, z, r] = HOLES.reduce((a, b) => (Math.hypot(a[0] - f.x, a[1] - f.z) + rnd(0, 5) < Math.hypot(b[0] - f.x, b[1] - f.z) + rnd(0, 5) ? a : b)); return { x: x + rnd(-1, 1) * r, z: z + rnd(-1, 1) * r }; }
 function spawn() {
-  if (!look().warm && !look().cold && Math.random() < 0.045 && G.fish.filter((f) => f.who?.g).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
+  if (!look().warm && !look().cold && Math.random() < 0.045 && G.fish.filter((f) => f.who?.g && !f.who.gold).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
   const sp = pickSpecies(phaseOf(env.hour), env.weather, place());
-  G.fish.push(fishOf(sp, rollSize(), haunt(sp)));
+  G.fish.push(swimmer(sp, rollSize(), haunt(sp)));
 }
 /** 물고기 한 마리. k 크기 0~1, at 자리 */
 function fishOf(sp, k, at, more = {}) {
@@ -494,7 +515,7 @@ function updateFish(dt) {
     }
   }
   G.fish = G.fish.filter((f) => !f.landed && !(f.leaving && f.fade <= 0));
-  const tame = G.fish.reduce((n, f) => n + (f.who ? 1 : 0), 0);
+  const tame = G.fish.reduce((n, f) => n + (f.who && !(f.who.gold && f.who.g) ? 1 : 0), 0);
   if (G.fish.length - tame < 17 - (tame >> 1) && Math.random() < dt * 0.7) spawn();
   if ((G.koiT -= dt) < 0) { G.koiT = 15; mingle(); }
 
@@ -584,7 +605,7 @@ function hook(f) {
   f.hooked = true;
   f.mode = 'hooked';
   G.suitor = null;
-  if (!G.auto) f.sp.koi ? koiAhead() : pics.ahead(f.sp.id);      // 카드에 쓸 그림을 미리
+  if (!G.auto) f.sp.koi ? koiAhead(f.sp.genes) : pics.ahead(f.sp.id);      // 카드에 쓸 그림을 미리
   G.fight = { f, stamina: 1, run: true, t: rnd(0.5, 0.9), tension: 0.25, clickT: 0, splashT: 0, sway: rnd(0, 6) };
   G.shake = 0.2;
   if (!G.auto) done('bite');
@@ -933,13 +954,13 @@ function drawFloat(r) {
 const smooth01 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- 놀이 진행
-/** 비단잉어를 낚았을 때: 놓아준 아이면 다시 놓아주고, 야생이면 연못으로 데려온다 */
+/** 비단잉어나 금붕어를 낚았을 때: 놓아준 아이면 다시 놓아주고, 야생이면 집으로 데려온다. 야생 금붕어는 도감의 금붕어로도 적는다 */
 function tameCatch(who, cm) {
-  const got = catchKoi(save, who, cm), k = got.koi;
-  jot(save, ['koi', cm, Date.now(), place(), '', got.isNew ? 1 : 0, k.g]);
-  if (k.i) rest[k.i] = G.t + 90;
+  const gold = !!who.gold, K = gold ? save.gold : save.koi, rec = gold && !who.i ? record(save, byId.goldfish, cm) : null, got = catchKoi(save, who, cm, K, rec ? 0 : 2), k = got.koi, inn = gold ? '작은 어항' : '마당 연못';
+  if (rec) save.diary[0][6] = k.g; else jot(save, [gold ? 'goldfish' : 'koi', cm, Date.now(), place(), '', got.isNew ? 1 : 0, k.g]);
+  if (k.i) rest[tagOf(K, k.i)] = G.t + 90;
   furnish();
-  return { ...got, rare: (kindById[kindOf(k.g)]?.star || 0) > 3, line: got.again ? `호수에 놓아준 아이예요${got.up >= 0.1 ? ` · ${got.up.toFixed(1)}cm 자랐어요` : ''}` : { yard: '마당 연못이 있으면 데려올 수 있어요', same: '같은 색이 여섯 마리나 있어서 보내 주었어요', full: '보관함까지 가득 차서 보내 주었어요', box: '보관함에 넣어 두었어요', '': '마당 연못으로 데려왔어요' }[got.why], tag: got.isNew ? '새 무늬!' : got.again ? '다시 만났어요' : '' };
+  return { ...got, crown: rec?.crown || '', isBest: !!rec?.isBest, coins: got.coins + (rec?.coins || 0), rare: (kindById[kindOf(k.g)]?.star || 0) > 3, line: got.again ? `호수에 놓아준 아이예요${got.up >= 0.1 ? ` · ${got.up.toFixed(1)}cm 자랐어요` : ''}` : { none: `${inn}이 있으면 데려올 수 있어요`, same: '같은 색이 여섯 마리나 있어서 보내 주었어요', full: '보관함까지 가득 차서 보내 주었어요', box: '보관함에 넣어 두었어요', '': `${inn}으로 데려왔어요` }[got.why], tag: got.isNew ? '새 무늬!' : got.again ? '다시 만났어요' : '' };
 }
 const ROD = 1.75;
 /** 낚싯대의 손, 가운데, 끝 (화면 px) */
@@ -1159,7 +1180,7 @@ const rgb = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).
 /** 뛰어오르는 그림의 바탕: 도감에 쓰는 세밀한 그림. 아직 못 받았으면 null */
 function bodyArt(sp) {
   if (!pics.ready) return null;
-  if (sp.koi) { const c = koiPlain(sp.genes, 'mini'); return c && [c, KOI.mini[0], KOI.mini[1], KOI.mini[4], KOI.mini[5]]; }
+  if (sp.koi) { const c = koiPlain(sp.genes, 'mini'), [w, h, , , ex, ey] = artOf(sp.genes, 'mini'); return c && [c, w, h, ex, ey]; }
   const [w, h, , ex, ey] = FISH[sp.id].small, im = fishImage(sp.id, 'small');
   return im.complete && im.naturalWidth ? [im, w, h, ex, ey] : null;
 }

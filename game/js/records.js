@@ -27,8 +27,8 @@ export function brief(rec, when = true) {
 }
 /** 얼마나 많이 했나: 지금까지 잡은 마릿수 */
 const heft = (raw) => { try { return Object.values(JSON.parse(raw).log || {}).reduce((a, b) => a + (b?.n || 0), 0); } catch { return -1; } };
-/** 기록의 지문: 잡은 것과 코인, 비단잉어가 같으면 같다 */
-const print = (raw) => { try { const s = JSON.parse(raw); let h = 7; for (const c of JSON.stringify([s.log, s.coins, s.koi?.n])) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return String(h); } catch { return ''; } };
+/** 기록의 지문: 잡은 것과 코인, 비단잉어와 금붕어가 같으면 같다 */
+const print = (raw) => { try { const s = JSON.parse(raw); let h = 7; for (const c of JSON.stringify([s.log, s.coins, s.koi?.n, ...(s.gold ? [s.gold.n] : [])])) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return String(h); } catch { return ''; } };
 /** 기록을 주소 끝(# 뒤)에 붙일 만큼 줄인다. # 뒤는 서버로 보내지지 않고 브라우저 안에만 있다 */
 export async function squeeze(rec) {
   const zip = new Blob([JSON.stringify(rec)]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(zip).arrayBuffer());

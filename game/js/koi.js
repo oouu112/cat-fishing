@@ -4,26 +4,19 @@
 //            t 이마의 붉은 해, m 금속빛(1 금 2 은), r 보석비늘, d 용비늘
 import { byId } from './fish.js';
 import { KOI } from './koiart.js';
+import { GOLDFISH } from './goldart.js';
+import { GOLDS, STARLIGHT, goldKind, goldPattern, starOn } from './gold.js';
 import { file } from './files.js';
+import { clamp, cloud, hash, hex, labOf, mix, rgbOf, rng, smooth } from './hue.js';
 
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-/** 씨앗에서 늘 같은 순서로 나오는 0..1 */
-export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
-const cloud = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-
-// ---------------------------------------------------------------- 색 (밝기를 바꿔도 색감이 흐트러지지 않는 OKLab 으로 섞는다)
-const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), srgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-const labOf = (r, g, b) => { r = lin(r / 255); g = lin(g / 255); b = lin(b / 255); const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
-const byteOf = (v) => Math.round(clamp(srgb(clamp(v))) * 255);
-function rgbOf([L, a, b]) { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [byteOf(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), byteOf(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), byteOf(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)]; }
-const hex = (h) => labOf(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)), mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// ---------------------------------------------------------------- 색
 const C = Object.fromEntries(Object.entries({ white: '#fcf8f1', red: '#dc3a22', redD: '#b92a1c', orange: '#f07a26', orangeD: '#d65f1c', yellow: '#f6bf3e', yellowD: '#e3a228', ink: '#26222c', inkL: '#4b4551', gold: '#f0ad1c', goldD: '#b96d08', goldL: '#fff0a4', silver: '#c3cee0', silverD: '#7f8fac', silverL: '#fbfdff', blue: '#8ea4c6', blueD: '#566d95', brown: '#b98b4a', brownD: '#5d4a28', cream: '#f3e0b6', jade: '#1f7f8c', jadeD: '#1c2f66', warm: '#fff4d2' }).map(([k, v]) => [k, hex(v)]));
 
 // ---------------------------------------------------------------- 무늬
-const PAT = new Map(), keyOf = (g) => [g.s, g.b, Math.round(g.h * 99), g.c, Math.round(g.k * 99), g.t, g.m, g.r, g.d].join();
+const PAT = new Map(), keyOf = (g) => [g.s, g.b, Math.round(g.h * 99), g.c, Math.round(g.k * 99), g.t, g.m, g.r, g.d, g.f || 0].join();
 /** 유전자 → { at(u, t) 몸의 자리마다의 색, fin 지느러미 색, shine 금속 광택, gem, tex 위에서 볼 때 쓰는 무늬판 } . u 코 0 ~ 꼬리 1, t 등 0 ~ 배 ±1 */
 export function pattern(g) {
+  if (g.f) return goldPattern(g);
   const key = keyOf(g);
   if (PAT.has(key)) return PAT.get(key);
   const r = rng(g.s), sx = r() * 90, sy = r() * 90, rough = (u, t, k) => k * (cloud(u * 10 + sx, t * 3 + sy) - 0.5) + k * 0.55 * (cloud(u * 25 + sy, t * 7.5 + sx) - 0.5);
@@ -95,9 +88,10 @@ export const KINDS = [
   { id: 'gem', name: '보석비늘', star: 5, note: '비늘마다 반짝여요', gift: 'gem' },
   { id: 'dragon', name: '용비늘', star: 5, note: '폭포를 오른 잉어의 빛', gift: 'dragon' },
 ];
-export const kindById = Object.fromEntries(KINDS.map((k) => [k.id, k]));
+export const kindById = Object.fromEntries([...KINDS, ...GOLDS].map((k) => [k.id, k]));      // 비단잉어와 금붕어의 무늬 모두
 /** 유전자가 어떤 무늬로 불리는가 */
 export function kindOf(g) {
+  if (g.f) return goldKind(g);
   if (g.d) return 'dragon';
   if (g.r) return 'gem';
   if (g.m) return (g.m === 1 ? 'gold' : 'silver') + (g.h > 0.04 || g.k > 0.04 ? 'mark' : '');
@@ -155,16 +149,18 @@ export function child(a, b, r = Math.random, gifts = {}, luck = 0) {
 
 // ---------------------------------------------------------------- 옆모습 그림 (카드, 도감, 수족관)
 const maps = {}, asked = {}, waiting = {};
-/** 바탕 그림을 읽는다. 연못에서 헤엄치는 크기(tank, small)는 게임에 들어 있고, 카드와 도감의 촘촘한 크기(big, mid, mini)는 처음 쓸 때 받는다 */
+/** 바탕 그림의 이름: 금붕어의 것은 앞에 g: 를 붙인다 */
+const named = (g, size) => (g.f ? 'g:' + size : size), sizeOf = (name) => (name.startsWith('g:') ? GOLDFISH[name.slice(2)] : KOI[name]);
+/** 그 무늬 그림의 [가로, 세로, , , 눈의 가로, 세로] */
+export const artOf = (g, size) => sizeOf(named(g, size));
+/** 바탕 그림을 읽는다. 처음 쓸 때 받는다 */
 function base(size) {
-  const [w, h, art, map] = KOI[size], at = (b64, name) => (b64 ? 'data:image/png;base64,' + b64 : file(`art/koi/${name}.webp`));
+  const [w, h] = sizeOf(size), at = (name) => file(`art/${size.startsWith('g:') ? 'gold' : 'koi'}/${name.replace('g:', '')}.webp`);
   const read = (src) => { const im = Object.assign(new Image(), { src }); return im.decode().then(() => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.drawImage(im, 0, 0); return g.getImageData(0, 0, w, h).data; }); };
-  return (asked[size] ||= Promise.all([read(at(art, size)), read(at(map, size + '-map'))]).then(([a, m]) => { maps[size] = { w, h, a, m }; for (const f of (waiting[size] || []).splice(0)) f(); }).catch(() => { asked[size] = null; }));
+  return (asked[size] ||= Promise.all([read(at(size)), read(at(size + '-map'))]).then(([a, m]) => { maps[size] = { w, h, a, m }; for (const f of (waiting[size] || []).splice(0)) f(); }).catch(() => { asked[size] = null; }));
 }
-const FIRST = ['tank', 'small'];
-FIRST.forEach(base);
-function fill(c, g, size) {
-  const { w, h, a, m } = maps[size], P = pattern(g), q = c.getContext('2d'), im = q.createImageData(w, h), o = im.data, coloured = !(g.b === 0 && !g.m) || g.d;
+function fill(c, g, name) {
+  const { w, h, a, m } = maps[name], P = pattern(g), q = c.getContext('2d'), im = q.createImageData(w, h), o = im.data, coloured = g.f ? !P.pale : !(g.b === 0 && !g.m) || g.d;
   for (let i = 0; i < w * h * 4; i += 4) {
     if (!a[i + 3]) continue;
     const B = m[i + 2];
@@ -173,6 +169,7 @@ function fill(c, g, size) {
       const u = m[i] / 255, v = m[i + 1] / 127.5 - 1, t = (1 - v) / 2, code = (B - 1) >> 3, base = P.at(u, t);
       let [L, A, Q] = base, spec = ((B - 1) & 7) / 5;
       if (coloured) L *= 1 - 0.13 * smooth(0.02, 0.52, v);
+      if (g.f && starOn(P, u, t)) [L, A, Q] = STARLIGHT;
       const spark = u > 0.27 ? hash(Math.round(u * 255), Math.round(v * 127)) : 0;                      // 비늘마다 다른 값
       if (P.gem && spark > 0.74) { const G = P.dragon ? C.goldL : C.silverL, k = spark > 0.87 ? 0.92 : 0.6; [L, A, Q] = mix([L, A, Q], G, k); }
       if (P.metal) { // 금빛과 은빛: 옆구리를 따라 빛의 띠가 흐르고, 비늘 몇 장이 번쩍인다
@@ -183,7 +180,7 @@ function fill(c, g, size) {
       if (code < 16) { const f = 0.2 + (0.8 * code) / 16; L = L * f + 0.01 * (1 - f); Q -= 0.016 * (1 - f); } else { const k = ((code - 16) / 15) * 0.62, W = P.metal === 2 ? C.silverL : P.metal || P.dragon ? C.goldL : C.warm; [L, A, Q] = mix([L, A, Q], W, k); }
       if (spec > 0) { const k = P.metal || P.dragon ? 0.6 : 0.12, hi = [Math.min(0.985, base[0] + 0.46 * (1 - base[0])), base[1] * 1.45, base[2] * 1.45]; [L, A, Q] = mix([L, A, Q], mix([0.99, 0, 0.012], hi, k), spec * (P.dark ? 0.55 : 0.9)); }
       out = rgbOf([L, A, Q]);
-    } else if (m[i] === 1) { const [L] = labOf(a[i], a[i + 1], a[i + 2]), k = L / 0.945; out = rgbOf([Math.min(0.985, P.fin[0] * k), P.fin[1] * (0.5 + 0.5 * k), P.fin[2] * (0.5 + 0.5 * k)]); } else out = [a[i], a[i + 1], a[i + 2]];
+    } else if (m[i] > 0 && m[i] < 5) { const [L] = labOf(a[i], a[i + 1], a[i + 2]), k = L / 0.945, F = P.finAt ? P.finAt(m[i], (m[i + 1] >> 4) / 15, (m[i + 1] & 15) / 15) : P.fin; out = rgbOf([Math.min(0.985, F[0] * k), F[1] * (0.5 + 0.5 * k), F[2] * (0.5 + 0.5 * k)]); } else out = [a[i], a[i + 1], a[i + 2]];
     o[i] = out[0]; o[i + 1] = out[1]; o[i + 2] = out[2]; o[i + 3] = a[i + 3];
   }
   q.putImageData(im, 0, 0);
@@ -191,30 +188,30 @@ function fill(c, g, size) {
 const SIDE = new Map();
 /** 무늬를 입힌 그림 그대로(고치지 말 것). 바탕을 아직 못 받았으면 null. size big(카드) mid(고른 한 마리) mini(칸) 은 촘촘한 그림, tank small 은 연못에서 헤엄치는 크기 */
 export function koiPlain(g, size) {
-  const key = size + keyOf(g);
-  if (!maps[size]) { base(size); return null; }
-  if (!SIDE.has(key)) { const s = document.createElement('canvas'); [s.width, s.height] = KOI[size]; fill(s, g, size); if (SIDE.size > 160) SIDE.clear(); SIDE.set(key, s); }
+  const name = named(g, size), key = name + keyOf(g);
+  if (!maps[name]) { base(name); return null; }
+  if (!SIDE.has(key)) { const s = document.createElement('canvas'); [s.width, s.height] = sizeOf(name); fill(s, g, name); if (SIDE.size > 160) SIDE.clear(); SIDE.set(key, s); }
   return SIDE.get(key);
 }
 /** 화면에 놓을 옆모습 캔버스 */
 export function koiSide(g, size = 'big') {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = KOI[size];
+  const c = document.createElement('canvas'), name = named(g, size);
+  [c.width, c.height] = sizeOf(name);
   const go = () => { c.getContext('2d').drawImage(koiPlain(g, size), 0, 0); c.done?.(); };
-  if (maps[size]) go(); else { (waiting[size] ||= []).push(go); base(size); }
+  if (maps[name]) go(); else { (waiting[name] ||= []).push(go); base(name); }
   return c;
 }
 /** 카드에 쓸 큰 그림의 바탕을 미리 받아 둔다 */
-export const koiAhead = () => base('big');
-export const koiLoaded = () => FIRST.every((k) => maps[k]);
-export const koiReady = () => Promise.all(FIRST.map(base));
+export const koiAhead = (g) => base(named(g, 'big'));
+/** 어항과 연못에서 헤엄칠 그림의 바탕을 모두 받을 때까지 */
+export const koiReady = () => Promise.all(['mid', 'mini', 'g:old', 'g:teen', 'g:baby'].map(base));
 
 // ---------------------------------------------------------------- 물고기로 다루기
-const FISH = new Map(), carp = byId.carp;
+const FISH = new Map(), carp = byId.carp, gold = byId.goldfish, SHINE = { ggold: '#ffd76a', gsilver: '#dfe9ff', grainbow: '#ffc8ee', gstarry: '#9fb4ff' };
 /** 물속에서 헤엄치고 낚이는 물고기로. 종 정보는 잉어를 따르고 무늬만 다르다 */
 export function koiFish(g) {
   const key = keyOf(g);
-  if (!FISH.has(key)) { if (FISH.size > 200) FISH.clear(); const k = kindById[kindOf(g)]; FISH.set(key, { ...carp, id: 'koi:' + key, name: koiName(g), at: ['lake', 'valley'], size: [8, 95], star: k ? Math.min(4, k.star) : 2, hidden: false, sky: undefined, mark: 'none', power: 1.05, glow: g.d ? '#8ff0d8' : g.m === 1 ? '#ffd76a' : g.m === 2 ? '#dfe9ff' : undefined, koi: pattern(g), genes: g }); }
+  if (!FISH.has(key)) { if (FISH.size > 200) FISH.clear(); const k = kindById[kindOf(g)]; FISH.set(key, g.f ? { ...gold, id: 'gold:' + key, name: k.name, star: Math.min(4, k.star), mark: 'none', glow: SHINE[k.id], koi: goldPattern(g), genes: g } : { ...carp, id: 'koi:' + key, name: koiName(g), at: ['lake', 'valley'], size: [8, 95], star: k ? Math.min(4, k.star) : 2, hidden: false, sky: undefined, mark: 'none', power: 1.05, glow: g.d ? '#8ff0d8' : g.m === 1 ? '#ffd76a' : g.m === 2 ? '#dfe9ff' : undefined, koi: pattern(g), genes: g }); }
   return FISH.get(key);
 }
 /** 위에서 본 길이(px): 새끼는 작고 다 자라면 길다 */

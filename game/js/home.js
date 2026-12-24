@@ -3,29 +3,28 @@
 import { byId, topFish, topLength, LOW } from './fish.js';
 import { file } from './files.js';
 import { TANK } from './tankart.js';
-import { KOI } from './koiart.js';
-import { koiSide, koiLoaded } from './koi.js';
+import { artOf, koiPlain } from './koi.js';
 
 export const HOME_W = 452, HOME_H = 184;
 const HD = 2;                              // 물고기는 방의 점 하나를 넷으로 나눠 촘촘하게 그린다
 const ZOOM = 84 / 52;                      // 큰 화면의 어항은 이만큼 가까이서 본다
 /** 그리는 크기 두 가지: small 은 물고기 집 화면, wide 는 호수 대신 띄워 두는 큰 화면 */
 const SMALL = { w: 452, h: 184, art: '',
-  bowl: { x: 238, y: 119, rx: 51, ry: 47, water: 98, floor: 151, k: 1 },
+  bowl: { x: 238, y: 107, rx: 64, ry: 59, water: 81, floor: 147, k: 1.25, from: [238, 166], to: [238, 166] },
   tank: { x: 46, y: 28, w: 361, h: 122 },
   pond: { x: 240, y: 137, rx: 139, ry: 29, ex: 14, ey: 8, x0: 84, y0: 98, w: 314, h: 80, lamp: [388, 120, 74], nest: [135, 146] } };
 const WIDE = { w: 640, h: 360, art: '-wide',
-  bowl: { x: 339, y: 224, rx: 82, ry: 76, water: 190, floor: 275, k: ZOOM },
+  bowl: { x: 339, y: 224, rx: 82, ry: 76, water: 190, floor: 275, k: ZOOM, from: [226, 92], to: [320, 180] },
   tank: { x: 59, y: 63, w: 526, h: 204 },
   pond: { x: 318, y: 223, rx: 204, ry: 50, ex: 26, ey: 14, x0: 80, y0: 152, w: 496, h: 142, lamp: [582, 200, 112], nest: [161, 240] } };
 /** seats 넣을 수 있는 마릿수, max 들어갈 수 있는 종의 최대 몸길이(cm) */
 export const HOMES = {
-  bowl: { name: '작은 어항', seats: 3, max: 17 },
+  bowl: { name: '작은 어항', seats: 5, max: 17 },
   yard: { name: '마당 연못', seats: 12, max: 120 },
   tank: { name: '거실 수족관', seats: 16, max: 9999 },
 };
-/** 마당 연못에는 비단잉어만 산다 */
-export const fitsHome = (kind, sp) => kind !== 'yard' && sp.size[1] <= HOMES[kind].max;
+/** 마당 연못에는 비단잉어만 산다. 금붕어는 한 마리 한 마리가 식구라서 종으로는 넣지 않는다 (breed.js) */
+export const fitsHome = (kind, sp) => kind !== 'yard' && sp.id !== 'goldfish' && sp.size[1] <= HOMES[kind].max;
 
 /** 마당 연못에서의 몸길이(px): 다 자라도 작고 앙증맞게, 갓 깬 새끼는 그 반쯤으로 */
 const yardLength = (cm) => 6 + 17 * (1 - Math.exp(-cm / 36));
@@ -48,16 +47,18 @@ const ready = (im) => im.complete && im.naturalWidth > 0;
 const ART = {};
 const room = (kind, look, L) => (ART[kind + L.art + look] ||= image(file(`art/${kind}${L.art}-${look}.png`)));
 const SPRITE = {};
+/** 자란 만큼 다른 크기의 그림으로 헤엄친다 */
+const swimArt = (sp, cm) => (sp.genes.f ? (cm >= 10 ? 'old' : cm >= 6.5 ? 'teen' : 'baby') : cm < 40 ? 'mini' : 'mid');
 /** 헤엄치는 모습 여덟 장: 꼬리로 갈수록 크게 물결친다. strong 1 힘차게 0 살살, tilt 1 머리를 들고 -1 숙이고 */
 function strokes({ id, sp, art }, strong = 1, tilt = 0) {
   if (art) id = art + sp.id;
   const key = strong * 3 + tilt + 1;
   if (SPRITE[id]?.sets[key]) return SPRITE[id].sets[key];
-  if (art && !koiLoaded()) return null;
-  if (art && !SPRITE[id]) { const old = Object.keys(SPRITE).filter((k) => k.includes('koi:')); if (old.length > 40) delete SPRITE[old[0]]; }      // 떠난 비단잉어의 그림은 버린다
-  const s = (SPRITE[id] ||= { im: art ? koiSide(sp.genes, art) : image(file(`art/tank/${id}.webp`)), sets: [] });
+  const worn = art && !SPRITE[id] ? koiPlain(sp.genes, art) : null;
+  if (art && !SPRITE[id]) { if (!worn) return null; const old = Object.keys(SPRITE).filter((k) => k.includes(':')); if (old.length > 60) delete SPRITE[old[0]]; }      // 떠난 비단잉어와 금붕어의 그림은 버린다
+  const s = (SPRITE[id] ||= { im: worn || image(file(`art/tank/${id}.webp`)), sets: [] });
   if (!art && !ready(s.im)) return null;
-  const [w, h] = art ? KOI[art] : TANK[id], amp = Math.max(1, w * 0.045) * (strong ? 1 : 0.45) * (UPRIGHT.has(id) ? 0 : STIFF.has(id) ? 0.4 : 1), long = LONG.has(id), lean = UPRIGHT.has(id) ? 0 : tilt * 0.085, room = 4 + Math.ceil((w / 2) * Math.abs(lean));
+  const [w, h] = art ? artOf(sp.genes, art) : TANK[id], amp = Math.max(1, w * 0.045) * (strong ? 1 : 0.45) * (UPRIGHT.has(id) ? 0 : STIFF.has(id) ? 0.4 : 1), long = LONG.has(id), lean = UPRIGHT.has(id) ? 0 : tilt * 0.085, room = 4 + Math.ceil((w / 2) * Math.abs(lean));
   return (s.sets[key] = Array.from({ length: 8 }, (_, i) => {
     const [c, g] = sheet(w, h + room * 2);
     for (let x = 0; x < w; x++) { const k = 1 - x / w; g.drawImage(s.im, x, 0, 1, h, x, room + Math.round(Math.sin((i / 8) * TAU - k * (long ? 6 : 3.2)) * amp * (long ? 0.4 + k * 0.7 : k * k * 1.4) + (w / 2 - x) * lean), 1, h); }
@@ -68,9 +69,10 @@ function strokes({ id, sp, art }, strong = 1, tilt = 0) {
 // ---------------------------------------------------------------- 작은 어항
 const GLASS = { day: ['#b7e3e4', '#9ad4da', '#7ec3cf', '#66b0c1', '#519db1', '#418a9f'], dusk: ['#a3cdc4', '#83b9b6', '#66a2a6', '#4f8b95', '#3e7584', '#305f70'], night: ['#8fc2cc', '#6fa9ba', '#558fa6', '#427891', '#33617b', '#274c64'] };
 const PEBBLES = ['#e9dcc0', '#cdbb98', '#f4eee0', '#b79f7e', '#e7a9a0', '#8fb7c0'].map(rgb);
-/** 유리와 물, 자갈. 모양은 작은 화면의 좌표로 정하고 큰 화면에서는 k 배로 늘린다 */
+/** 유리와 물, 자갈. 모양은 본디 크기(GLASSWARE)로 정해 두고, from 이 to 에 오도록 k 배로 늘린다 */
+const GLASSWARE = { x: 238, y: 119, rx: 51, ry: 47, water: 98, floor: 151 };
 function bowlLayers(look, L) {
-  const { x: cx, y: cy, rx, ry, water, floor } = SMALL.bowl, k = L.bowl.k, near = (f) => paint(L.w, L.h, (px, py) => f((px + 0.5 - L.w / 2) / k + 226, (py + 0.5 - L.h / 2) / k + 92, px, py));
+  const { x: cx, y: cy, rx, ry, water, floor } = GLASSWARE, { k, from, to } = L.bowl, near = (f) => paint(L.w, L.h, (px, py) => f((px + 0.5 - to[0]) / k + from[0], (py + 0.5 - to[1]) / k + from[1], px, py));
   const tones = GLASS[look].map(rgb), dim = look === 'day' ? 1 : 0.82, mul = (c, q) => c.map((v) => v * q);
   const back = near((x, y, px, py) => {
     const u = (x - cx) / rx, v = (y - cy) / ry, r = Math.hypot(u, v);
@@ -192,7 +194,7 @@ export function createHome(canvas, wide = false) {
     }
   }
   function born(e, i) {
-    const sp = e.sp || byId[e.id], q = clamp((e.cm - sp.size[0]) / (sp.size[1] - sp.size[0]), 0, 1), art = sp.koi ? (e.cm < 40 ? 'small' : 'tank') : '', [w, h] = art ? KOI[art] : TANK[e.id].map((v) => v / HD);
+    const sp = e.sp || byId[e.id], q = clamp((e.cm - sp.size[0]) / (sp.size[1] - sp.size[0]), 0, 1), art = sp.koi ? swimArt(sp, e.cm) : '', [w, h] = (art ? artOf(sp.genes, art) : TANK[e.id]).map((v) => v / HD);
     const f = { id: e.id, sp, art, cm: e.cm, w, h, len: sp.koi ? yardLength(e.cm) : topLength(sp, q) * 0.86, dir: Math.random() < 0.5 ? -1 : 1, turn: 0, v: 0, head: rnd(0, TAU), bend: 0, phase: rnd(0, 8), z: hash(i, e.id.length), t: 0, x: 0, y: 0, tx: 0, ty: 0, vy: 0, rest: false, push: 0, kick: rnd(0, 2), work: 0.2, tilt: 0 };
     const big = clamp((kind === 'yard' ? f.len : w) / 90, 0.1, 1.2);
     f.speed = 4.6 + 4.4 * Math.sqrt(big);                  // 느긋하게 갈 때의 빠르기(px/초). 큰 물고기는 몸집에 견주면 더 느리다
@@ -288,6 +290,21 @@ export function createHome(canvas, wide = false) {
 
 
   let couple = [];
+  /** 알이 놓인 자리: 연못에서는 연잎 위, 어항에서는 물풀 밑 */
+  const eggAt = (i) => (kind === 'yard' ? [POND.nest[0] + i * 11, POND.nest[1]] : [BOWL.x + (-13 + i * 8) * BOWL.k, BOWL.floor - 2 * BOWL.k]);
+  /** 어항 바닥의 작고 말간 알. 깨어날 때가 되면 빛나며 흔들린다 */
+  function drawRoe(look) {
+    const dim = look === 'day' ? 1 : 0.86, c = (r, a, b) => `rgb(${Math.round(r * dim)},${Math.round(a * dim)},${Math.round(b * dim)})`;
+    eggs.forEach((e, i) => {
+      const [ex, ey] = eggAt(i), x = Math.round(ex) + (e.ripe ? Math.round(Math.sin(t * 9 + i * 2) * (Math.sin(t * 1.3 + i) > 0.2 ? 1 : 0)) / HD : 0), y = Math.round(ey);
+      if (e.ripe) { const q = g.createRadialGradient(x, y, 1, x, y, 10 + Math.sin(t * 4) * 2); q.addColorStop(0, 'rgba(255,232,150,.65)'); q.addColorStop(1, 'rgba(255,232,150,0)'); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(x - 12, y - 12, 24, 24); g.restore(); }
+      for (let j = -6; j <= 6; j++) { const w = Math.sqrt(Math.max(0, 42 - j * j)); g.fillStyle = j < -3 ? c(255, 226, 170) : j < 2 ? c(255, 186, 104) : c(226, 132, 66); g.fillRect(x - w / 2, y + j / 2, w, 0.5); }
+      g.fillStyle = c(116, 48, 36); g.fillRect(x, y, 1.5, 1.5); g.fillRect(x - 0.5, y + 1, 1, 1);
+      g.fillStyle = c(255, 250, 234); g.fillRect(x - 1.5, y - 2, 1.5, 1);
+    });
+  }
+  /** 고른 물고기 위에서 까닥이는 화살표 */
+  function point(f) { const x = Math.round(f.x * HD) / HD, y = Math.round((f.y - f.h / 2 - 5 + Math.sin(t * 4)) * HD) / HD; g.fillStyle = 'rgba(28,20,24,.75)'; g.fillRect(x - 3.5, y - 1, 7, 1); g.fillRect(x - 2.5, y, 5, 1); g.fillRect(x - 1.5, y + 1, 3, 1.5); g.fillStyle = '#fff4c4'; g.fillRect(x - 3, y - 0.5, 6, 0.5); g.fillRect(x - 2, y, 4, 1); g.fillRect(x - 1, y + 1, 2, 1); }
   /** 연잎 둥지에 놓인 알. 깨어날 때가 되면 빛나며 흔들린다 */
   function drawEggs(look) {
     if (!eggs.length) return;
@@ -328,7 +345,7 @@ export function createHome(canvas, wide = false) {
       love = Math.min(love, 4);
       couple = pair;
       for (const [i, e] of list.filter((q) => q.sp?.koi || (byId[q.id] && TANK[q.id])).entries()) fish.push(old.get(e.id) || born(e, i));
-      for (const f of fish) { f.cm = list.find((e) => e.id === f.id).cm; if (f.sp.koi) { f.len = yardLength(f.cm); const art = f.cm < 40 ? 'small' : 'tank'; if (art !== f.art) { f.art = art; [f.w, f.h] = KOI[art]; } } }
+      for (const f of fish) { f.cm = list.find((e) => e.id === f.id).cm; if (f.sp.koi) { f.len = yardLength(f.cm); const art = swimArt(f.sp, f.cm); if (art !== f.art) { f.art = art; [f.w, f.h] = artOf(f.sp.genes, art).map((v) => v / HD); } } }
       fish.sort((a, b) => a.z - b.z);
       if (label && !fish.includes(label.f)) label = null;
     },
@@ -336,7 +353,7 @@ export function createHome(canvas, wide = false) {
     /** 고른 물고기에 표시를 한다 */
     choose(id) { pick = id; },
     tap(x, y) {
-      if (kind === 'yard' && eggs.some((e, i) => e.ripe && Math.hypot(x - POND.nest[0] - i * 11, y - POND.nest[1]) < 11)) return 'egg';
+      if (eggs.some((e, i) => { const [ex, ey] = eggAt(i); return e.ripe && Math.hypot(x - ex, y - ey) < 11; })) return 'egg';
       for (let i = fish.length - 1; i >= 0; i--) { const f = fish[i], w = kind === 'yard' ? f.len * 0.45 : f.w * 0.5, h = kind === 'yard' ? f.len * 0.3 : f.h * 0.55; if (Math.abs(x - f.x) < Math.max(8, w) && Math.abs(y - f.y) < Math.max(7, h)) { label = { f, t: 4 }; return 'fish'; } }
       const wet = kind === 'tank' ? x > T.x + 4 && x < T.x + T.w - 4 && y > T.y && y < T.y + T.h : kind === 'bowl' ? Math.hypot((x - BOWL.x) / BOWL.rx, (y - BOWL.y) / BOWL.ry) < 1 : Math.hypot((x - POND.x) / (POND.rx + 8), (y - POND.y) / (POND.ry + 5)) < 1;
       if (!wet || food.length > 14) return '';
@@ -359,7 +376,9 @@ export function createHome(canvas, wide = false) {
         g.drawImage(back, 0, 0);
         g.save(); clipBowl();
         for (let i = 0; i < 9; i++) { g.fillStyle = ['#3f8f54', '#5fae5d', '#4c9c57'][i % 3]; const x0 = BOWL.x + (i < 6 ? -27 + i * 2.6 : 20 + (i - 6) * 3) * BOWL.k, h = (i < 6 ? 34 : 20) * (0.7 + 0.35 * hash(i, 3)) * BOWL.k; for (let j = 0; j < h; j += 2) { const k = j / h; g.fillRect(Math.round(x0 + Math.sin(t * 0.9 + i + k * 2.4) * k * k * 4), Math.round(BOWL.floor + 2 - j), k > 0.85 ? 1 : wide ? 3 : 2, 2); } }
-        for (const f of fish) drawFish(f, look);
+        drawRoe(look);
+        for (const f of fish) { if (f.sp.glow) glow(f); drawFish(f, look); if (f.id === pick) point(f); }
+        if ((love -= dt) < 0) { love = rnd(5, 10); for (const f of fish) if (couple.includes(f.id)) bits.push({ k: 'heart', x: f.x, y: f.y - 8, t: 0, life: 1.5 }); }
         drawBits();
         g.restore();
         g.drawImage(front, 0, 0);
