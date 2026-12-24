@@ -1,5 +1,5 @@
 /* 게임에 나오는 글자만 담은 작은 글꼴을 먼저 쓰고, 거기 없는 글자가 있을 때만 온전한 글꼴을 받는다 */
-@font-face { font-family: 'Galmuri11'; src: url(vendor/galmuri/Galmuri11-game.woff2?v=89bd3aae) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Galmuri11'; src: url(vendor/galmuri/Galmuri11-game.woff2?v=ea2f7f39) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Galmuri11 Full'; src: url(vendor/galmuri/Galmuri11.woff2) format('woff2'); font-display: swap; }
 /* --s : 그림의 점 하나가 화면에서 차지하는 크기. main.js 가 창 크기에 맞춰 정한다. */
 :root {
