@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>고양이와 낚시</title>
 <meta name="description" content="켜 두면 알아서 낚시하는 픽셀 아트 방치 게임. PC 크롬에서는 화면 구석에 작은 위젯으로 띄울 수 있어요.">
-<script>window.__web = '13bddd1c';</script>
-<link rel="icon" type="image/png" href="art/app-icon.png?v=13bddd1c">
-<link rel="stylesheet" href="style.css?v=13bddd1c">
+<script>window.__web = '8ac23b62';</script>
+<link rel="icon" type="image/png" href="art/app-icon.png?v=8ac23b62">
+<link rel="stylesheet" href="style.css?v=8ac23b62">
 </head>
 <body>
 <main id="stage" class="wait" aria-label="낚시터">
@@ -51,12 +51,12 @@
     const at0 = (path) => window.__pack?.[path] || path + (window.__web ? `?v=${window.__web}` : '');
     let s = null;
     try { s = JSON.parse(localStorage.getItem('cat-fishing.v1')); } catch { /* 저장을 못 읽으면 호수부터 */ }
-    const own = (s && s.own) || {}, cover = document.getElementById('loading'), room = ['bowl', 'yard', 'tank'].includes(s && s.view) && own[s.view] ? s.view : '', at = s && s.place === 'valley' && own.valley ? 'valley' : 'lake';
+    const own = (s && s.own) || {}, cover = document.getElementById('loading'), room = ['bowl', 'yard', 'tank'].includes(s && s.view) && own[s.view] ? s.view : '', at = s && ['valley', 'beach'].includes(s.place) && own[s.place] ? s.place : 'lake';
     cover.firstChild.src = at0(room ? `art/${room}-wide-dusk.png` : `art/first-${at}.webp`);
     if (room) { cover.className = 'room'; cover.querySelector('span').textContent = '불을 켜는 중…'; }
     new Image().src = at0(`art/bed-${at}.png`);                      // 물 밑바닥 그림도 미리
   }
 </script>
-<script type="module" src="game.js?v=13bddd1c"></script>
+<script type="module" src="game.js?v=8ac23b62"></script>
 </body>
 </html>
