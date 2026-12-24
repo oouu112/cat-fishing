@@ -1,5 +1,5 @@
 // 버튼 그림, 잡았을 때 카드, 물고기 도감과 풍경 수첩, 상점, 물고기 집, 장소 고르기, 바구니, 개발자 모드
-import { SPECIES, byId, phaseOf, livesIn, crownOf } from './fish.js';
+import { SPECIES, byId, phaseOf, livesIn, crownOf, gradeOf, GRADES } from './fish.js';
 import { FISH, ICON, PHOTO, pics } from './pics.js';
 import { CATS } from './catart.js';
 import { KINDS, kindById, kindOf, koiName, koiSide } from './koi.js';
@@ -123,6 +123,9 @@ function catPicture(id, large, coat) {
 const PHASES = [['dawn', '새벽'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']];
 const SKIES = [['clear', '맑음'], ['cloudy', '흐림'], ['rain', '비'], ['snow', '눈'], ['fog', '안개']];
 const CROWN = { gold: '금왕관', silver: '은왕관', mini: '꼬마 금왕관' };
+/** 희귀도 등급 이름표와, 칸 아래에 두르는 같은 색 띠 */
+const gradeTag = (n) => el('span', `grade g${n}`, GRADES[n]);
+const tier = (sp) => ` tier g${gradeOf(sp)}`;
 const crown = (name, cls = '') => { const c = icon(name); c.className = 'crown ' + cls; c.title = CROWN[name]; return c; };
 /** 가장 큰 기록의 왕관(금, 은)과 가장 작은 기록의 왕관(꼬마) */
 const crownsOf = (sp, rec) => [rec ? { gold: 'gold', silver: 'silver' }[crownOf(sp, rec.best)] : '', rec && crownOf(sp, rec.min ?? sp.size[1]) === 'mini' ? 'mini' : ''];
@@ -178,27 +181,28 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   const show = (b, name) => { if (b.dataset.icon !== name) { b.dataset.icon = name; b.replaceChildren(icon(name)); } };
   const money = (n) => el('span', 'coin', icon('coin'), String(n));
   const closer = (name) => { const b = button('close', () => ui.open(null), icon('close')); b.setAttribute('aria-label', `${name} 닫기`); return b; };
-  /** 목록을 다시 그려도 보던 자리를 지킨다 */
-  const refill = (box, ...kids) => { const old = box.querySelector('.scroll')?.scrollTop || 0; box.replaceChildren(...kids); const s = box.querySelector('.scroll'); if (s) s.scrollTop = old; };
+  /** 목록을 다시 그려도 보던 자리를 지킨다. 도감에서 다른 쪽으로 넘기면 맨 위부터 */
+  const refill = (box, ...kids) => { const page = box === panels.book ? leaf : '', old = (box.dataset.leaf || '') === page ? box.querySelector('.scroll')?.scrollTop || 0 : 0; box.dataset.leaf = page; box.replaceChildren(...kids); const s = box.querySelector('.scroll'); if (s) s.scrollTop = old; };
   let under = null, boxed = false;                                                // 도감 밑에 펴 둔 집, 보관함을 보고 있는가
   let sel = SPECIES[0].id, leaf = 'fish', kindSel = 'redwhite', koiSel = 0, lordSel = 'meok', slot = -1, seenSel = SIGHTS[0].id, hintText = '', now = null, tab = 'go', pailShown = -1, dev = { id: SPECIES[0].id, size: 0, more: false }, pick = { go: 'bowl', prop: 'pinwheel', bob: 'acorn', hat: 'beanie', cat: 'cheese' }, coinsShown = -1, eggsShown = 0, wide = 0;
 
   // ---------------------------------------------------------------- 물고기 도감
   const bookTabs = () => {
     const t = el('div', 'tabs'), fish = SPECIES.filter((s) => save.log[s.id]).length, seen = SIGHTS.filter((s) => save.sights[s.id]).length;
-    for (const [k, label, n, all] of [['fish', '물고기', fish, SPECIES.length], ['koi', '코이', Object.keys(save.koi.kinds).length, KINDS.length], ['lord', '주인', LORDS.filter((l) => save.lord[l.id].n).length, LORDS.length], ['sight', '풍경', seen, SIGHTS.length]]) t.append(button(leaf === k ? 'on' : '', () => { leaf = k; drawBook(); }, leaf === k ? `${label} ${n}/${all}` : label));
+    for (const [k, label, n, all] of [['fish', '물고기', fish, SPECIES.length], ['koi', '코이', Object.keys(save.koi.kinds).length, KINDS.length], ['lord', '주인', LORDS.filter((l) => save.lord[l.id].n).length, LORDS.length], ['sight', '풍경', seen, SIGHTS.length], ['diary', '기록', 0, 0]]) t.append(button(leaf === k ? 'on' : '', () => { leaf = k; drawBook(); }, leaf === k && all ? `${label} ${n}/${all}` : label));
     return t;
   };
   function drawBook() {
-    if (leaf !== 'fish') return { koi: drawKinds, lord: drawLords, sight: drawNotes }[leaf]();
+    if (leaf !== 'fish') return { koi: drawKinds, lord: drawLords, sight: drawNotes, diary: drawDiary }[leaf]();
     const sp = byId[sel], rec = save.log[sel], secret = sp.hidden && !rec, [big, small] = crownsOf(sp, rec);
-    const pic = el('div', 'pic' + (sp.glow && rec ? ' glow' : '') + (secret ? ' secret' : ''), sized(fishPicture(sel, 'big', rec ? null : secret ? '#120d12' : '#5b4d3d'), 216, 116));
-    const page = el('div', 'page', pic, el('h2', '', rec ? sp.name : '???'));
+    const pic = el('div', 'pic' + (sp.glow && rec ? ' glow' : '') + (secret ? ' secret' : ''), sized(fishPicture(sel, 'big', rec ? null : secret ? '#120d12' : '#5b4d3d'), 216, 116), gradeTag(gradeOf(sp)));
+    const page = el('div', 'page', pic, el('h2', '', rec ? sp.name : '???', rec ? el('small', '', `${rec.n}마리`) : ''));
     if (rec) {
       const line = el('p', 'best', el('span', '', '최고 ', el('b', '', rec.best.toFixed(1)), 'cm'));
       if (big) line.firstChild.append(crown(big));
       if (rec.min) { const a = el('span', '', '최소 ', el('b', '', rec.min.toFixed(1)), 'cm'); if (small) a.append(crown(small)); line.append(a); }
-      page.append(line, el('p', 'count', `${rec.n}마리`));
+      page.append(line);
+      if (rec.t) page.append(el('p', 'count', `처음 ${dayOf(rec.t)} · ${PLACES[rec.p]?.name || '호숫가'}`));
     } else page.append(el('p', 'count', secret ? '정체를 알 수 없어요' : '아직 못 만났어요'));
     if (!secret) {
       const when = el('div', 'when'), add = (k, label, cls = '') => { const i = icon(k); i.title = label; if (cls) i.className = cls; when.append(i); };
@@ -216,10 +220,10 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     for (const [name, list] of GROUPS) {
       grid.append(el('h3', '', name, el('small', '', `${countOf(save, list)} / ${list.length}`)));
       for (const s of list) {
-        const got = save.log[s.id], [b1, b2] = crownsOf(s, got), b = button((got ? '' : s.hidden ? 'none secret' : 'none') + (s.id === sel ? ' sel' : ''), () => { sel = s.id; drawBook(); }, sized(fishPicture(s.id, 'small', got ? null : s.hidden ? '#120d12' : '#5b4d3d'), 60, 42));
+        const got = save.log[s.id], [b1, b2] = crownsOf(s, got), b = button((got ? '' : s.hidden ? 'none secret' : 'none') + tier(s) + (s.id === sel ? ' sel' : ''), () => { sel = s.id; drawBook(); }, sized(fishPicture(s.id, 'small', got ? null : s.hidden ? '#120d12' : '#5b4d3d'), 60, 42));
         if (b1) b.append(crown(b1));
         if (b2) b.append(crown(b2, 'low'));
-        b.setAttribute('aria-label', got ? s.name : '아직 못 잡은 물고기');
+        b.setAttribute('aria-label', `${got ? s.name : '아직 못 잡은 물고기'}, ${GRADES[gradeOf(s)]}`);
         grid.append(b);
       }
     }
@@ -241,17 +245,36 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     refill(panels.book, page, el('div', 'side', bookTabs(), grid), closer('도감'));
   }
 
-  const stars = (n) => { const s = el('span', 'stars'); for (let i = 0; i < n; i++) s.append(el('i')); s.title = `드문 정도 ${n}`; return s; };
+  // ---------------------------------------------------------------- 낚시 기록장: 등급마다 얼마나 모았는지와, 최근에 잡은 것들
+  const dayOf = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+  const timeOf = (t) => { const d = new Date(t), today = new Date().setHours(0, 0, 0, 0), gap = Math.round((today - new Date(t).setHours(0, 0, 0, 0)) / 864e5), h = d.getHours(); return `${gap === 0 ? '오늘' : gap === 1 ? '어제' : dayOf(t)} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function drawDiary() {
+    const got = SPECIES.filter((s) => save.log[s.id]), total = got.reduce((a, s) => a + save.log[s.id].n, 0), big = got.reduce((a, s) => (!a || save.log[s.id].best > save.log[a.id].best ? s : a), null), won = { gold: 0, silver: 0, mini: 0 }, bars = el('div', 'grades');
+    for (const s of got) for (const c of crownsOf(s, save.log[s.id])) if (c) won[c]++;
+    for (let n = 1; n < GRADES.length; n++) { const all = SPECIES.filter((s) => gradeOf(s) === n), have = all.filter((s) => save.log[s.id]).length, i = el('i', `g${n}`); i.style.width = `${(have / all.length) * 100}%`; bars.append(gradeTag(n), el('div', 'bar', i), el('span', '', `${have}/${all.length}`)); }
+    const page = el('div', 'page diary', el('h2', '', '낚시 기록'), el('p', 'best', el('span', '', '모두 ', el('b', '', String(total)), '마리')), bars, el('p', 'won', ...Object.entries(won).flatMap(([k, n]) => [crown(k), String(n)])));
+    if (big) page.append(el('p', 'count', `가장 큰 물고기 ${big.name} ${save.log[big.id].best.toFixed(1)}cm`));
+    const list = el('div', 'rows scroll');
+    for (const [id, cm, t, p, c, first, genes] of save.diary) {
+      const sp = byId[id], lord = lordById[id], koi = id === 'koi', name = koi ? koiName(genes) : (sp || lord).name;
+      const b = button('tier side g' + (koi ? kindById[kindOf(genes)]?.star || 1 : lord ? 5 : gradeOf(sp)), () => { if (koi) { kindSel = kindOf(genes); leaf = 'koi'; } else if (lord) { lordSel = id; slot = -1; leaf = 'lord'; } else { sel = id; leaf = 'fish'; } drawBook(); },
+        el('div', 'pic', koi ? sized(koiSide(genes, 'small'), 60, 42) : lord ? sized(lordPicture(id, TRACES, 'small'), 60, 42) : sized(fishPicture(id, 'small'), 60, 42)), el('div', '', el('b', '', name, c ? crown(c) : '', first ? el('i', '', '처음') : ''), el('span', '', `${cm.toFixed(1)}cm · ${PLACES[p]?.name || '호숫가'}`), el('span', '', timeOf(t))));
+      list.append(b);
+    }
+    if (!save.diary.length) list.append(el('p', 'empty', '이제부터 잡은 물고기가', el('br'), '여기에 차곡차곡 적혀요'));
+    refill(panels.book, page, el('div', 'side', bookTabs(), list), closer('도감'));
+  }
   // ---------------------------------------------------------------- 코이 도감: 태어난 무늬들
   function drawKinds() {
     const k = kindById[kindSel], met = save.koi.kinds, rec = met[k.id];
     const recipe = () => (k.from ? el('div', 'mix', ...k.from.flatMap((id, i) => [i ? el('b', '', '+') : '', met[id] ? sized(koiSide(met[id].g, 'tank'), 92, 44) : el('b', 'ask', '?')])) : el('b', 'ask', '?'));          // 아직 못 본 무늬는 어떤 둘을 짝지으면 되는지 보여 준다
-    const pic = el('div', 'pic' + (rec && k.star > 3 ? ' glow gold' : ''), rec ? sized(koiSide(rec.g, 'big'), 216, 116) : recipe()), page = el('div', 'page', pic, el('h2', '', rec ? k.name : '???', stars(k.star)));
+    const pic = el('div', 'pic' + (rec && k.star > 3 ? ' glow gold' : ''), rec ? sized(koiSide(rec.g, 'big'), 216, 116) : recipe()), page = el('div', 'page', pic, el('h2', '', rec ? k.name : '???'));
+    pic.append(gradeTag(k.star));
     if (rec) page.append(el('p', 'count', k.note));
     page.append(el('p', 'count', wayTo(save.koi, k)));
     if (rec) page.append(el('p', 'count', `${rec.n}마리 만났어요`));
     const grid = el('div', 'grid scroll');
-    for (const q of KINDS) { const got = save.koi.kinds[q.id], b = button((got ? '' : 'none') + (q.id === k.id ? ' sel' : ''), () => { kindSel = q.id; drawBook(); }, got ? sized(koiSide(got.g, 'small'), 60, 42) : el('b', '', '?')); b.setAttribute('aria-label', got ? q.name : '아직 못 본 무늬'); grid.append(b); }
+    for (const q of KINDS) { const got = save.koi.kinds[q.id], b = button(`${got ? '' : 'none'} tier g${q.star}${q.id === k.id ? ' sel' : ''}`, () => { kindSel = q.id; drawBook(); }, got ? sized(koiSide(got.g, 'small'), 60, 42) : el('b', '', '?')); b.setAttribute('aria-label', got ? q.name : '아직 못 본 무늬'); grid.append(b); }
     refill(panels.book, page, el('div', 'side', bookTabs(), grid), closer('도감'));
   }
 
@@ -320,7 +343,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   let signs = [];                                                                 // 비운 동안 떠오른 주인의 흔적
   function drawHaul(away) {
     const got = peekBasket(save), row = el('div', 'catch scroll');
-    for (const g of got.list) { const t = el('div', g.isNew ? 'new' : '', sized(fishPicture(g.sp.id, 'small'), 60, 42), el('p', '', g.sp.name, g.n > 1 ? el('small', '', ` ×${g.n}`) : '')); if (g.crown) t.append(crown(g.crown)); row.append(t); }
+    for (const g of got.list) { const t = el('div', (g.isNew ? 'new' : '') + tier(g.sp), sized(fishPicture(g.sp.id, 'small'), 60, 42), el('p', '', g.sp.name, g.n > 1 ? el('small', '', ` ×${g.n}`) : '')); if (g.crown) t.append(crown(g.crown)); row.append(t); }
     for (const [id, i] of signs) row.prepend(el('div', 'new', sized(tracePicture(id, i), 45, 45), el('p', '', lordById[id].traces[i][0])));
     const eggs = ripe(save.koi), facts = [`${got.total}마리`]; if (signs.length) facts.push(`주인의 흔적 ${signs.length}`); if (eggs) facts.push(`깨어날 알 ${eggs}`); if (got.fresh) facts.push(`처음 잡은 종 ${got.fresh}`); if (got.crowns) facts.push(`왕관 ${got.crowns}`); if (got.total >= BASKET.room) facts.push('가득 찼어요');
     haul.replaceChildren(el('h2', '', away ? `${span(away)} 만이에요` : '바구니'), el('p', 'count', ...facts.flatMap((s, i) => [i ? ' · ' : '', el('span', 'fact', s)])), row, button('act buy', () => { ui.haul(null); onBasket(); }, money(`+${got.coins}`), '바구니 비우기'));
@@ -434,7 +457,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     if (k.at !== 'box') acts.append(button('act', () => go('box'), '보관함에 넣기'));
     if (k.at !== 'lake') acts.append(button('act', () => go('lake'), '호수에 놓아주기'));
     if (canMove(save, 'tank')) acts.append(button('act', () => go('tank'), '수족관으로'));
-    return el('div', 'koi-one', button('back', () => { koiSel = 0; settle(); drawHome(); }, '‹'), el('div', 'pic', sized(koiSide(k.g, 'tank'), 92, 44)), el('div', 'say', el('p', '', el('b', '', koiName(k.g)), kind ? stars(kind.star) : '', el('span', 'len', `${cmOf(K, k).toFixed(1)}cm`)), el('p', '', aboutKoi(K, k))), acts);
+    return el('div', 'koi-one', button('back', () => { koiSel = 0; settle(); drawHome(); }, '‹'), el('div', 'pic', sized(koiSide(k.g, 'tank'), 92, 44)), el('div', 'say', el('p', '', el('b', '', koiName(k.g)), kind ? gradeTag(kind.star) : '', el('span', 'len', `${cmOf(K, k).toFixed(1)}cm`)), el('p', '', aboutKoi(K, k))), acts);
   }
   /** 알이 깨어나는 장면. got { koi, isNew, coins } */
   const bornBox = $('born'), bossBox = $('boss'), floats = {};
@@ -443,7 +466,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   let bornT = 0;
   function born(got) {
     const kind = kindById[kindOf(got.koi.g)], egg = el('div', 'shell', sized(eggPicture(true), 26, 26)), show = () => {
-      const lines = [el('div', 'pic' + (kind.star > 3 ? ' glow gold' : ''), sized(koiSide(got.koi.g, 'big'), 216, 116)), el('h2', '', kind.name, stars(kind.star)), el('p', 'count', kind.note)];
+      const lines = [el('div', 'pic' + (kind.star > 3 ? ' glow gold' : ''), sized(koiSide(got.koi.g, 'big'), 216, 116), gradeTag(kind.star)), el('h2', '', kind.name), el('p', 'count', kind.note)];
       if (got.isNew) lines.push(el('p', 'gain', money(`+${got.coins}`)));
       if (got.koi.at === 'box') lines.push(el('p', 'count', '연못이 가득 차서 보관함에 넣었어요'));
       bornBox.replaceChildren(el('div', 'paper' + (kind.star > 3 ? ' rare' : ''), ...lines, got.isNew ? el('span', kind.star > 3 ? 'tag gold' : 'tag', '새 무늬!') : ''));
@@ -513,9 +536,9 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     /** 구석에 작게 알린다: fish 물고기, photo 사진, title, sub, coins, tag. mark 를 주면 그 단추 그림과 한 줄만 잠깐 */
     toast(o) {
       if (!pics.ready) return pics.when(() => ui.toast(o));
-      const { fish = null, photo = null, koi = null, egg = false, trace = null, lord = '', clear = false, title, sub, coins = 0, tag = '', crown: won = '', hot = false, mark = '' } = o;
+      const { fish = null, photo = null, koi = null, egg = false, trace = null, lord = '', clear = false, title, sub, coins = 0, tag = '', crown: won = '', hot = false, mark = '', grade = 0 } = o;
       if (mark) toasts.querySelector('.brief')?.remove();                          // 단추를 잇달아 눌러도 쌓이지 않게
-      const t = el('div', hot ? 'toast hot' : mark ? 'toast brief' : 'toast', el('div', 'pic', mark ? sized(icon(mark), 22, 22) : trace ? sized(tracePicture(...trace), 34, 34) : lord ? sized(lordPicture(lord, clear ? TRACES : 0, 'small'), 58, 40) : egg ? sized(eggPicture(true), 26, 26) : koi ? sized(koiSide(koi, 'small'), 60, 42) : fish ? sized(fishPicture(fish, 'small'), 60, 42) : photo ? snapshot(photo, 60, 40, true) : ''), el('div', '', el('b', '', title, won ? crown(won) : ''), el('span', '', sub || '', tag ? el('i', '', tag) : '')));
+      const t = el('div', hot ? 'toast hot' : mark ? 'toast brief' : 'toast', el('div', 'pic', mark ? sized(icon(mark), 22, 22) : trace ? sized(tracePicture(...trace), 34, 34) : lord ? sized(lordPicture(lord, clear ? TRACES : 0, 'small'), 58, 40) : egg ? sized(eggPicture(true), 26, 26) : koi ? sized(koiSide(koi, 'small'), 60, 42) : fish ? sized(fishPicture(fish, 'small'), 60, 42) : photo ? snapshot(photo, 60, 40, true) : ''), el('div', '', el('b', '', title, grade > 2 ? gradeTag(grade) : '', won ? crown(won) : ''), el('span', '', sub || '', tag ? el('i', '', tag) : '')));
       if (coins) t.append(money(`+${coins}`));
       t.addEventListener('animationend', () => t.remove());
       toasts.append(t);
@@ -554,7 +577,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       if (wait(() => ui.card(sp, cm, got))) return;
       const size = el('p', 'cm', cm.toFixed(1), el('small', '', ' cm'));
       if (got.crown) { const c = crown(got.crown); c.style.width = `calc(var(--s) * ${c.width * 2})`; c.style.height = `calc(var(--s) * ${c.height * 2})`; size.prepend(c); }
-      card.replaceChildren(el('div', (sp.glow ? 'pic glow' : 'pic') + (sp.koi ? ' gold' : ''), sized(sp.koi ? koiSide(sp.genes, 'big') : fishPicture(sp.id, 'big'), 216, 116)), el('h2', '', sp.name), size, el('p', 'gain', money(`+${got.coins}`)));
+      card.replaceChildren(el('div', (sp.glow ? 'pic glow' : 'pic') + (sp.koi ? ' gold' : ''), sized(sp.koi ? koiSide(sp.genes, 'big') : fishPicture(sp.id, 'big'), 216, 116), gradeTag(sp.koi ? kindById[kindOf(sp.genes)]?.star || 1 : gradeOf(sp))), el('h2', '', sp.name), size, el('p', 'gain', money(`+${got.coins}`)));
       if (got.line) card.append(el('p', 'count', got.line));
       const tag = got.tag || (got.isNew ? (sp.hidden ? '히든!' : '처음!') : got.crown ? `${CROWN[got.crown]}!` : got.isBest ? '최고!' : '');
       if (tag) card.append(el('span', got.crown === 'gold' && !got.isNew ? 'tag gold' : 'tag', tag));

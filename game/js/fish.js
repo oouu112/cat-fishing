@@ -219,6 +219,10 @@ export const SPECIES = [
 /** 바닥 가까이 사는 종: 물 위로 뛰어오르지 않고, 수족관에서도 아래쪽에 머문다 */
 export const LOW = new Set('mikkuri moraemuji dongsari tunggari dongja megi jangeo cheolgap kkeokji susu baegasari dukjung darter hillstream zebrapleco nopili koaro clownloach mandarin gwangeo bluespot gomchi'.split(' '));
 export const byId = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
+/** 희귀도 등급 1~5. 드물게 보이는 만큼 높고, 전설은 히든 물고기 */
+export const GRADES = ['', '일반', '고급', '희귀', '영웅', '전설'];
+const EPIC = new Set('cheolgap hongyeon goldtrout payara taimen tigerfish mahseer dorado sunfish mandarin napoleon'.split(' '));
+export const gradeOf = (sp) => (sp.hidden ? 5 : sp.star < 3 ? sp.star : EPIC.has(sp.id) ? 4 : 3);
 export const livesIn = (sp, place) => (sp.at || ['lake']).includes(place);
 
 // ---------------------------------------------------------------- 크기와 왕관
