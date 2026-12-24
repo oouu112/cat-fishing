@@ -12,6 +12,7 @@ const cloud = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = smooth
 export const BODY = {
   meok: { len: 296, half: 30, body: 0.9, sway: 0.032, wave: 4.4, wide: [[0, 0.62], [0.03, 0.78], [0.08, 0.94], [0.15, 1], [0.27, 0.95], [0.38, 0.74], [0.52, 0.53], [0.7, 0.36], [0.84, 0.24], [0.9, 0.2]] },
   mir: { len: 272, half: 25, body: 0.74, sway: 0.044, wave: 3.5, wide: [[0, 0.3], [0.03, 0.47], [0.08, 0.72], [0.16, 0.92], [0.27, 1], [0.4, 0.92], [0.54, 0.68], [0.66, 0.42], [0.74, 0.3]] },
+  neoul: { len: 284, half: 23, body: 0.84, sway: 0.03, wave: 3.2, wide: [[0, 0.2], [0.03, 0.4], [0.08, 0.72], [0.15, 0.95], [0.25, 1], [0.4, 0.88], [0.56, 0.6], [0.7, 0.34], [0.84, 0.13]] },
 };
 const wideAt = (B, u) => { const L = B.wide; let i = 0; while (i < L.length - 2 && u > L[i + 1][0]) i++; const [a, p] = L[i], [b, q] = L[i + 1], t = clamp((u - a) / (b - a)); return B.half * (p + (q - p) * t) * Math.sqrt(1 - (1 - clamp(u / 0.024)) ** 2); };
 
@@ -31,6 +32,16 @@ function skin(id) {
       if (r < -0.2 && r > -0.46) c = mix(c, 0x9db4c4, 0.42 * (u < 0.86 ? 1 : 0));                                                       // 등을 타고 흐르는 물빛
       if (a > 0.9) c = mix(c, 0x93a1a8, 0.3);
       for (const x of [0.5, 0.525, 0.552]) if (r > 0.12 && r < 0.86 && Math.abs(u - x - r * 0.045) < 0.0045) c = 0xcfccbd;                  // 할퀸 자국
+    } else if (id === 'neoul') {
+      const w = cloud(X * 0.06, Y * 0.12 + 3) * 0.7 + 0.3 * cloud(X * 0.2, Y * 0.3 + 7), bar = (((X + 5 * Math.cos(r * 2.4)) / 14) % 1 + 1) % 1;
+      c = mix(0x14296a, 0x2f7ecb, smooth(0.2, 0.85, a));
+      if (w > 0.6) c = mix(c, 0x5aa4e8, 0.45); else if (w < 0.36) c = mix(c, 0x0c1a4a, 0.5);
+      if (u > 0.17 && u < 0.93 && bar < 0.22 && a < 0.93 && a > 0.12) c = mix(c, 0x5fe0f8, 0.8);                                             // 푸르게 빛나는 줄
+      if (a < 0.12 && u > 0.15 && u < 0.72) c = Math.floor(X / 3) % 3 ? 0x0c1742 : 0x24489c;                                             // 접은 등지느러미
+      if (a > 0.86) c = mix(c, 0xe8f4fa, 0.55);
+      if (u < 0.15) c = mix(0x101f54, 0x3a78c0, smooth(0.1, 0.85, a));
+      if (Math.abs(u - 0.15) < 0.004 && a > 0.25) c = 0x0a143c;
+      for (const x of [0.46, 0.485, 0.512]) if (r > 0.14 && r < 0.84 && Math.abs(u - x - r * 0.045) < 0.0045) c = 0xe4f2f8;                    // 상어와 싸운 흉터
     } else {
       const row = Math.round(Y / 5), q = X / 7 + (row & 1) * 0.5, col = Math.floor(q), f = q - col, h = hash(col, row + 70), edge = Math.max(Math.abs(f - 0.5) * 2, Math.abs(Y / 5 - row) * 1.7);
       c = mix(0x1b2f62, 0x1d7a8c, smooth(0.12, 0.7, a));
@@ -70,20 +81,22 @@ export function createGiant(id, x, y, heading) {
   };
   const line = (pts, c, t = 0) => { for (let i = 0; i <= 60; i++) { const [u, v] = pts(i / 60); put(u, v, typeof c === 'function' ? c(i / 60) : c); if (t && i / 60 < t) put(u, v + 1, typeof c === 'function' ? c(i / 60) : c); } };
   function build(phase) {
-    const T = skin(id), meok = id === 'meok', fin = meok ? [0x4c5862, 0x2b343f, 0x75828c] : [0xf2a63a, 0xb1401f, 0xffd98a];
+    const T = skin(id), meok = id === 'meok', sea = id === 'neoul', fin = meok ? [0x4c5862, 0x2b343f, 0x75828c] : sea ? [0x24489c, 0x101f58, 0x7fa8e8] : [0xf2a63a, 0xb1401f, 0xffd98a];
     grid.fill(-1);
     // 가슴지느러미와 배지느러미
-    for (const side of [-1, 1]) for (const [u0, len, w0, flap] of meok ? [[0.19, 0.13, 0.95, 0.10], [0.42, 0.055, 0.85, 0.05]] : [[0.21, 0.17, 0.9, 0.14], [0.43, 0.10, 0.85, 0.08], [0.6, 0.075, 0.6, 0.05]]) {
+    for (const side of [-1, 1]) for (const [u0, len, w0, flap] of meok ? [[0.19, 0.13, 0.95, 0.10], [0.42, 0.055, 0.85, 0.05]] : sea ? [[0.19, 0.2, 0.9, 0.07], [0.6, 0.05, 0.8, 0.04]] : [[0.21, 0.17, 0.9, 0.14], [0.43, 0.10, 0.85, 0.08], [0.6, 0.075, 0.6, 0.05]]) {
       const R = B.len * len, open = 0.5 + flap * Math.sin(phase * 0.7 + side), at = wideAt(B, u0) * w0;
-      for (let q = 0; q <= R; q += 0.7) for (let k = 0; k <= 1; k += 0.6 / (q + 4)) { const a = open + k * 0.85, r = q * (1 - 0.28 * k); put(u0 + (Math.sin(a) * r) / B.len, side * (at + Math.cos(a) * r), (k * 9) % 1 < 0.28 ? fin[1] : q / R > 0.84 ? fin[2] : fin[0]); }
+      for (let q = 0; q <= R; q += 0.7) for (let k = 0; k <= 1; k += 0.6 / (q + 4)) { const a = open + k * (sea ? 0.36 : 0.85) + (sea ? 0.35 * (q / R) : 0), r = q * (1 - (sea ? 0.45 : 0.28) * k); put(u0 + (Math.sin(a) * r) / B.len, side * (at + Math.cos(a) * r), (k * 9) % 1 < 0.28 ? fin[1] : q / R > 0.84 ? fin[2] : fin[0]); }
     }
     // 꼬리
     if (!body.lift) for (let s = 0; s <= 1; s += 0.6 / (B.len * (1 - B.body))) {
-      const base = wideAt(B, B.body) * 0.9, w = meok ? base + B.half * 0.42 * Math.sin(Math.min(1, s * 1.25) * 1.57) * (1 - 0.35 * smooth(0.8, 1, s)) : base + B.half * 1.18 * s ** 0.85, wave = 0.86 + 0.14 * Math.sin(phase);
-      for (let v = -w; v <= w; v += 0.6) if (meok || Math.abs(v) > (s - 0.42) * w * 1.35) put(B.body - 0.012 + s * (1.012 - B.body), v * wave, ((v / w + 1) * (meok ? 5 : 7)) % 1 < 0.26 ? fin[1] : s > 0.88 ? fin[2] : fin[0]);
+      const base = wideAt(B, B.body) * 0.9, w = meok ? base + B.half * 0.42 * Math.sin(Math.min(1, s * 1.25) * 1.57) * (1 - 0.35 * smooth(0.8, 1, s)) : base + B.half * (sea ? 2.7 : 1.18) * s ** (sea ? 1.05 : 0.85), wave = 0.86 + 0.14 * Math.sin(phase);
+      for (let v = -w; v <= w; v += 0.6) if (meok || Math.abs(v) > (s - (sea ? 0.2 : 0.42)) * w * (sea ? 1.16 : 1.35)) put(B.body - 0.012 + s * (1.012 - B.body), v * wave, ((v / w + 1) * (meok ? 5 : 7)) % 1 < 0.26 ? fin[1] : s > 0.88 ? fin[2] : fin[0]);
     }
+    // 청새치의 부리
+    if (sea) for (let i = 0; i < B.len * 0.17; i += 0.5) { const w = 1.9 * (1 - i / (B.len * 0.17)); for (let v = -w; v <= w; v += 0.6) put(-i / B.len, v, v < 0 ? 0x6f86a8 : 0x3a4c70); }
     // 수염
-    for (const side of [-1, 1]) for (const [v0, out, back, slow] of meok ? [[0.34, 46, 0.24, 0.9], [0.2, 26, 0.13, 1.3]] : [[0.2, 34, 0.13, 1], [0.12, 18, 0.05, 1.4]]) line((t) => [0.012 - 0.05 * Math.sin(t * 3.1) * (1 - t * 0.5) + back * t * t, side * (B.half * v0 + out * t ** 0.8 + 5 * t * Math.sin(phase * 0.6 * slow + t * 4 + side))], (t) => (meok ? (t > 0.4 ? 0xf4f7f4 : 0xb8c2c8) : (t > 0.5 ? 0xffe9a8 : 0xe89a34)), meok ? 0.6 : 0.3);
+    if (!sea) for (const side of [-1, 1]) for (const [v0, out, back, slow] of meok ? [[0.34, 46, 0.24, 0.9], [0.2, 26, 0.13, 1.3]] : [[0.2, 34, 0.13, 1], [0.12, 18, 0.05, 1.4]]) line((t) => [0.012 - 0.05 * Math.sin(t * 3.1) * (1 - t * 0.5) + back * t * t, side * (B.half * v0 + out * t ** 0.8 + 5 * t * Math.sin(phase * 0.6 * slow + t * 4 + side))], (t) => (meok ? (t > 0.4 ? 0xf4f7f4 : 0xb8c2c8) : (t > 0.5 ? 0xffe9a8 : 0xe89a34)), meok ? 0.6 : 0.3);
     // 몸통
     const end = Math.round(B.body * B.len);
     for (let s = 0; s <= end; s += 0.55) {
@@ -93,14 +106,14 @@ export function createGiant(id, x, y, heading) {
     if (meok) { // 등에 자란 물풀과 흰 꽃
       for (const [k, u0] of [0.24, 0.29, 0.35, 0.41, 0.47, 0.54, 0.6].entries()) for (let b = -1; b <= 1; b++) { const lean = Math.sin(phase * 0.5 + k + b) * 3; line((t) => [u0 + b * 0.008 + t * 0.045, b * 3 + lean * t + b * 5 * t], (t) => (t > 0.7 ? 0xc3d46c : t > 0.3 ? 0x83a243 : 0x4d6b2e)); }
       for (const [u, v] of [[0.312, 3], [0.41, -4], [0.5, 2], [0.565, -3]]) { for (const [a, b] of [[-1, 0], [1, 0], [0, -1.7], [0, 1.7]]) put(u + a / B.len, v + b, 0xffffff); put(u, v, 0xffcf4a); }
-    } else for (const side of [-1, 1]) { line((t) => [0.135 + 0.07 * t, side * (5 + 9 * t ** 0.8)], (t) => (t > 0.6 ? 0xfff0c0 : 0xd08a3a), 0.8); line((t) => [0.165 + 0.03 * t, side * (9 + 7 * t)], 0xf3cf86); }
+    } else if (!sea) for (const side of [-1, 1]) { line((t) => [0.135 + 0.07 * t, side * (5 + 9 * t ** 0.8)], (t) => (t > 0.6 ? 0xfff0c0 : 0xd08a3a), 0.8); line((t) => [0.165 + 0.03 * t, side * (9 + 7 * t)], 0xf3cf86); }
     // 눈
     for (const side of [-1, 1]) { const u = meok ? 0.066 : 0.078, v = side * wideAt(B, u) * (meok ? 0.8 : 0.78); for (const [a, b] of [[-1, 0], [0, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [1, -1], [-1, -1]]) put(u + a / B.len, v + b * 1.2, 0xf0a83a); put(u, v, 0x0a0d13); put(u + 1 / B.len, v, 0x0a0d13); }
     // 크게 휜 바깥쪽에 생긴 빈틈을 메운다
     for (let i = W; i < W * H - W; i++) if (grid[i] === -1) { if (grid[i - 1] >= 0 && grid[i + 1] >= 0) grid[i] = grid[i - 1]; else if (grid[i - W] >= 0 && grid[i + W] >= 0) grid[i] = grid[i - W]; }
     // 어두운 테두리
     for (let i = W; i < W * H - W; i++) if (grid[i] === -1 && (grid[i - 1] >= 0 || grid[i + 1] >= 0 || grid[i - W] >= 0 || grid[i + W] >= 0)) grid[i] = -2;
-    for (let i = 0; i < W * H; i++) if (grid[i] === -2) grid[i] = meok ? 0x060b12 : 0x0e1a38;
+    for (let i = 0; i < W * H; i++) if (grid[i] === -2) grid[i] = meok ? 0x060b12 : sea ? 0x081030 : 0x0e1a38;
     runs.length = shade.length = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W;) {
       const c = grid[y * W + x];

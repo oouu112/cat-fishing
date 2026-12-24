@@ -57,7 +57,7 @@
     const at0 = (path) => window.__pack?.[path] || path + (window.__web ? `?v=${window.__web}` : '');
     let s = null;
     try { s = JSON.parse(localStorage.getItem('cat-fishing.v1')); } catch { /* 저장을 못 읽으면 호수부터 */ }
-    const own = (s && s.own) || {}, cover = document.getElementById('loading'), room = ['bowl', 'yard', 'tank'].includes(s && s.view) && own[s.view] ? s.view : '', at = s && s.place === 'valley' && own.valley ? 'valley' : 'lake';
+    const own = (s && s.own) || {}, cover = document.getElementById('loading'), room = ['bowl', 'yard', 'tank'].includes(s && s.view) && own[s.view] ? s.view : '', at = s && ['valley', 'beach'].includes(s.place) && own[s.place] ? s.place : 'lake';
     cover.firstChild.src = at0(room ? `art/${room}-wide-dusk.png` : `art/first-${at}.webp`);
     if (room) { cover.className = 'room'; cover.querySelector('span').textContent = '불을 켜는 중…'; }
     new Image().src = at0(`art/bed-${at}.png`);                      // 물 밑바닥 그림도 미리

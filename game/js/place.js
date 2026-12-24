@@ -107,14 +107,14 @@ function beachHeight(x, z) {
   return Math.max(-1.3, h);
 }
 
-/** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색) */
+/** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색), weeds 물풀 무더기, leaf 흩날리는 잎의 색, shine 먼 물이 하늘을 비추는 정도, warm 눈이 오지 않는 따뜻한 곳 */
 export const PLACES = {
   lake: { name: '호숫가', height: lakeHeight, water: { shallow: '#8fae93', deep: '#2f6a78', foam: '#e4efe6' },
     bed: [0xc2b483, 0xb5b081, 0xa7ac7f, 0x98a881, 0x87a384, 0x769e86, 0x679887, 0x589288, 0x4f8c88, 0x468687, 0x408085, 0x3a7b81, 0x36757e, 0x32707a, 0x2e6b76], weeds: 30, leaf: ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'] },
   valley: { name: '산골 계곡', height: valleyHeight, water: { shallow: '#a3cdb0', deep: '#1f7476', foam: '#f2fbf6' },
     bed: [0xb1b6a4, 0xa7b5a1, 0x9db39f, 0x92b49d, 0x87b79d, 0x79b59b, 0x65ae98, 0x4fa695, 0x439d91, 0x37948c, 0x2f8c88, 0x298582, 0x247d7d, 0x207678, 0x1c6e73], weeds: 7, leaf: ['#ffc6d8', '#f9a0be', '#ffe1ea', '#f48bae'] },
   beach: { name: '야자수 해변', height: beachHeight, water: { shallow: '#c9f3e4', deep: '#1664ae', foam: '#ffffff' },
-    bed: [0xf0e2bd, 0xdfe6c4, 0xc4e8cc, 0xa3e6d2, 0x7fdfd2, 0x64d8d2, 0x4dcdd0, 0x3dc1cc, 0x32b4c7, 0x2aa8c1, 0x249cbb, 0x2092b4, 0x1d88ac, 0x1b7fa5, 0x19769d], weeds: 9, leaf: [], shine: 0.2 },
+    bed: [0xf0e2bd, 0xdfe6c4, 0xc4e8cc, 0xa3e6d2, 0x7fdfd2, 0x64d8d2, 0x4dcdd0, 0x3dc1cc, 0x32b4c7, 0x2aa8c1, 0x249cbb, 0x2092b4, 0x1d88ac, 0x1b7fa5, 0x19769d], weeds: 9, leaf: [], shine: 0.2, warm: true },
 };
 
 let now = 'lake';

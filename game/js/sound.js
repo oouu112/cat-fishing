@@ -39,6 +39,29 @@ export function createSound() {
     }
     fall.g.gain.setTargetAtTime(near * 0.06, amb.now(), 0.8);
   }
+  // 바닷가: 파도가 밀려왔다 쓸려 가는 소리와, 가끔 멀리서 우는 갈매기. 모두 아주 작게
+  const coast = { on: 0, node: null, t: 0, cry: 9 };
+  function waves(dt, env) {
+    if (!amb.ctx || !amb.on) { coast.node = null; return; }
+    if (!coast.on && !coast.node) return;
+    if (coast.node?.ctx !== amb.ctx) {
+      const src = amb.ctx.createBufferSource(), low = amb.ctx.createBiquadFilter(), g = amb.ctx.createGain();
+      src.buffer = amb.pink; src.loop = true; low.type = 'lowpass'; low.frequency.value = 700; g.gain.value = 0;
+      src.connect(low).connect(g).connect(amb.master);
+      src.start();
+      coast.node = { ctx: amb.ctx, g, low };
+    }
+    // 물결은 3초마다 하나씩 닿는다 (dress-beach.js 의 surf 와 같은 때): 다가올수록 커지다가 스르르 스러진다
+    const q = ((env.time / 3) % 1 + 1) % 1, swell = q < 0.62 ? (q / 0.62) ** 2.2 : Math.max(0, 1 - (q - 0.62) / 0.38) ** 1.4;
+    coast.node.g.gain.setTargetAtTime(coast.on * (0.012 + 0.045 * swell), amb.now(), 0.16);
+    coast.node.low.frequency.setTargetAtTime(480 + 900 * swell, amb.now(), 0.2);
+    if ((coast.cry -= dt) < 0) { coast.cry = rnd(14, 38); if (coast.on > 0.5 && env.daylight > 0.5 && env.cur.rain < 0.3) gull(); }
+  }
+  /** 끼룩: 높은 데서 미끄러져 내리는 짧은 울음 두세 번 */
+  function gull() {
+    const base = rnd(860, 1080), n = 2 + (Math.random() < 0.5 ? 1 : 0), far = rnd(0.35, 0.8);
+    for (let i = 0; i < n; i++) { note(base * 0.82, base * 0.74, 0.34, 0.012 * far, { type: 'triangle', delay: i * 0.42, mid: base * 1.28 }); note(base * 1.64, base * 1.48, 0.3, 0.005 * far, { delay: i * 0.42, mid: base * 2.5 }); }
+  }
   // ---------------------------------------------------------------- 밤의 귀뚜라미와 개구리: 여러 마리가 저마다 다른 자리에서 울다가 쉰다
   const wild = { bugs: 0.05, frogs: 0.42, near: 1 }, singers = [...BUGS.map((s) => ({ ...s, bug: true })), ...FROGS].map((s) => ({ ...s, on: 0, off: rnd(0.5, 6), next: 0 }));
   let field = null;
@@ -87,7 +110,7 @@ export function createSound() {
       if (s.on <= 0) s.off = s.bug ? rnd(2.5, 9) : rnd(5, 17);
       if ((s.next -= dt) > 0) continue;
       s.next = s.beat * rnd(0.94, 1.1);
-      const level = s.bug ? wild.bugs * clamp(1 - W.rain * 2.5, 0, 1) : wild.frogs * (1 - 0.25 * W.rain);
+      const level = s.bug ? wild.bugs * (coast.on ? 0.5 : 1) * clamp(1 - W.rain * 2.5, 0, 1) : coast.on ? 0 : wild.frogs * (1 - 0.25 * W.rain);
       if (level > 0.001) (s.bug ? chirp : croak)(s, amb.now() + 0.03, level * s.g * rnd(0.8, 1));
     }
   }
@@ -120,9 +143,9 @@ export function createSound() {
     /** 소리를 켤 때 멈추지 않게 바람, 비, 물소리의 바탕을 미리 만들어 둔다 (할 일의 묶음) */
     chores: ['white', 'brown', 'pink'].map((k) => () => { if (!amb.ctx) amb.prepare(k); }),
     set(music, nature = music) { amb.mix = { music: !!music, nature: !!nature }; if (music || nature) amb.start(); else amb.stop(); },
-    update(dt, env) { amb.update(dt, env); waterfall(); nightlife(dt, env); },
-    /** 집 안에 있으면 바깥 소리를 낮춘다 */
-    inside(on) { Object.assign(amb.scene, on ? { water: 0.25, birds: 0.25, rainLevel: 0.1 } : { water: 0.7, birds: 0.8, rainLevel: 0.22 }); wild.near = on ? 0.4 : 1; },
+    update(dt, env) { amb.update(dt, env); waterfall(); waves(dt, env); nightlife(dt, env); },
+    /** 집 안에 있으면 바깥 소리를 낮춘다. at 밖의 장소: 바닷가에서는 숲새 대신 파도와 갈매기 소리가 난다 */
+    inside(on, at = 'lake') { const sea = at === 'beach'; Object.assign(amb.scene, on ? { water: 0.25, birds: sea ? 0.05 : 0.25, rainLevel: 0.1 } : { water: sea ? 0.35 : 0.7, birds: sea ? 0.1 : 0.8, rainLevel: 0.22 }); wild.near = on ? 0.4 : 1; coast.on = sea ? (on ? 0.35 : 1) : 0; },
     /** 폭포가 가까우면 1, 멀면 0 */
     falls(k) { near = k; },
     /** 물속 깊은 곳을 커다란 것이 지나간다 */
@@ -131,6 +154,10 @@ export function createSound() {
     wave(power = 1) { note(150, 48, 0.7, 0.16 * power); burst(0, 1.5, { buf: amb.pink, type: 'lowpass', freq: 1100, gain: 0.34 * power }); burst(0.12, 1.1, { buf: amb.pink, type: 'highpass', freq: 1800, gain: 0.07 * power }); },
     thump() { note(96, 58, 0.24, 0.13); },
     hoot, fetchOwl,
+    /** 멀리서 터지는 불꽃. 퍽, 하고 낮게 */
+    pop(k = 1) { note(120, 52, 0.4, 0.05 * k); burst(0, 0.5, { buf: amb.pink, type: 'lowpass', freq: 520, gain: 0.05 * k }); burst(0.18, 0.9, { type: 'highpass', freq: 3600, gain: 0.006 * k }); },
+    /** 고래가 물을 뿜는 숨소리 */
+    blow() { burst(0, 1.1, { buf: amb.pink, type: 'bandpass', freq: 900, q: 0.7, gain: 0.07 }); },
     tick() { note(880, 760, 0.05, 0.05, { type: 'triangle' }); },
     no() { note(260, 190, 0.14, 0.07, { type: 'triangle' }); },
     coin(big = false) { note(1180, 1180, 0.07, 0.05, { type: 'triangle' }); note(1580, 1580, big ? 0.28 : 0.16, 0.055, { type: 'triangle', delay: 0.06 }); },

@@ -52,6 +52,12 @@ function marked(sp, u, v, a, b, L) {
     case 'hood': return u < 0.235;
     case 'marble': return v < 0.7 && Math.abs(noise(u * 13 + 3, v * 3.2 + 5) - 0.5) < 0.075;
     case 'koi': return v < 0.4 && (u < 0.2 ? v < 0.05 && u > 0.05 : (u > 0.34 && u < 0.56 && v < 0.25 - Math.abs(u - 0.45) * 3) || (u > 0.72 && u < 0.88 && v < 0.05));
+    case 'clown': { const d = Math.min(Math.abs(u - 0.27), Math.abs(u - 0.58), Math.abs(u - 0.93)) * L; return d < Math.max(1, L * 0.04) ? true : d < Math.max(1.8, L * 0.075) ? 0x17110e : false; }
+    case 'maze': return Math.abs(noise(u * 9 + 3, v * 2.4 + 5) - 0.5) < 0.13;
+    case 'mask': return Math.abs(u - 0.13 - 0.04 * Math.max(0, -v)) < 0.036 ? true : Math.abs(u - 0.245) < 0.036 ? 0xfffaf0 : false;
+    case 'moor': return (u > 0.13 && u < 0.32) || (u > 0.66 && u < 0.87) ? true : u > 0.4 && u < 0.66 ? 0xffe05a : false;
+    case 'cape': return u > 0.88 ? 0xffd21e : v < 0.1 && u > 0.1 && Math.abs(v + 0.35 - u * 0.25) < 0.3 && Math.hypot((u - 0.5) / 0.14, (v + 0.3) / 0.2) > 1;
+    case 'tiger': return u > 0.2 && u < 0.96 && v < -0.1 && ((a * 0.8 + Math.sin(b * 0.9 + a * 0.6)) % 4 + 4) % 4 < 1.6;
     default: return false;
   }
 }
@@ -164,5 +170,29 @@ export function fishSprite(sp, L, { angle = 0, flex = 0, wag = 0, flip = false, 
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = out[y * D + x]; if (c >= 0) { const q = f || c; im.data.set([(q >> 16) & 255, (q >> 8) & 255, q & 255, 255], ((y - y0) * cv.width + x - x0) * 4); } }
   g.putImageData(im, 0, 0);
   cv.cx = R - x0; cv.cy = R - y0;
+  return cv;
+}
+
+/** 도감 그림을 줄이고 기울여 만든 한 장. 날개나 부리처럼 보통 물고기와 생김새가 다른 종이 뛰어오를 때 쓴다. art [가로, 세로], im 그림, L 몸길이(점) */
+export function artSprite(im, [w, h], L, { angle = 0, flex = 0, flip = false, flat = null } = {}) {
+  const k = Math.max(0.3, (L * 1.18) / Math.max(w, h * 1.1)), R = Math.ceil((Math.hypot(w, h) * k) / 2) + 3, D = R * 2, src = document.createElement('canvas'), q = src.getContext('2d', { willReadFrequently: true }), cv = document.createElement('canvas'), g = cv.getContext('2d');
+  src.width = w; src.height = h;
+  q.drawImage(im, 0, 0);
+  const S = q.getImageData(0, 0, w, h).data, ca = Math.cos(angle), sa = Math.sin(angle), out = new Uint8ClampedArray(D * D * 4), f = flat && num(flat), hit = (x, y) => x >= 0 && y >= 0 && x < D && y < D && out[(y * D + x) * 4 + 3] === 255;
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) { // 점 하나를 넷으로 나눠 살펴 가장 많이 덮은 색을 쓴다
+    let n = 0, r0 = 0, g0 = 0, b0 = 0;
+    for (const [i, j] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      const dx = (x + i - R) * (flip ? -1 : 1), dy = y + j - R, u = (dx * ca + dy * sa) / k, v = (dy * ca - dx * sa) / k + Math.sin((u / w + 0.5) * 3.2) * flex * h * 0.12, X = Math.floor(u + w / 2), Y = Math.floor(v + h / 2);
+      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      const o = (Y * w + X) * 4;
+      if (S[o + 3] > 120) { n++; r0 += S[o]; g0 += S[o + 1]; b0 += S[o + 2]; }
+    }
+    if (n > 1) out.set(f ? [(f >> 16) & 255, (f >> 8) & 255, f & 255, 255] : [r0 / n, g0 / n, b0 / n, 255], (y * D + x) * 4);
+  }
+  if (!f) for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) { const o = (y * D + x) * 4; if (!out[o + 3] && (hit(x - 1, y) || hit(x + 1, y) || hit(x, y - 1) || hit(x, y + 1))) { out[o] = 24; out[o + 1] = 34; out[o + 2] = 52; out[o + 3] = 254; } }
+  for (let i = 3; i < out.length; i += 4) if (out[i] === 254) out[i] = 255;
+  cv.width = cv.height = D;
+  g.putImageData(new ImageData(out, D, D), 0, 0);
+  cv.cx = cv.cy = R;
   return cv;
 }

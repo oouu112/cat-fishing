@@ -4,10 +4,10 @@ import { createWidget } from './widget.js';
 import { createLake, DOCK, PAIL, UNIT, Z_SCALE, project, unproject } from './lake.js';
 import { depthAt, height, setPlace, place, look, PLACES, SPILL, lipAt, beyond } from './place.js';
 import { createPond } from './pond.js';
-import { pics } from './pics.js';
+import { TANK, pics } from './pics.js';
 import { breath, later, waiting } from './warm.js';
 import { SPECIES, byId, pickSpecies, phaseOf, weightOf, topLength, SQUASH, rollSize, LOW } from './fish.js';
-import { fishSprite } from './sprite.js';
+import { artSprite, fishSprite } from './sprite.js';
 import { createSpray } from './spray.js';
 import { createUi, icon } from './ui.js';
 import { createSound } from './sound.js';
@@ -123,7 +123,7 @@ const spray = createSpray(VW, VH);
 /** 화면 (px, py) 에 있는 것: 물 1, 땅 0, 벼랑 너머 -1 */
 const underPx = (px, py) => { const [x, z] = unproject(px, py); return beyond(x, z) ? -1 : depthAt(x, z) > 0.02 ? 1 : 0; };
 const lipPx = (px) => { const x = (px - VW / 2) / UNIT; return x > SPILL.x[0] && x < SPILL.x[1] ? project(x, 0, lipAt(x))[1] : null; };
-const settleIn = () => { const crowns = lake.crowns; spray.season(look().leaf, crowns && { crowns, under: underPx, lip: lipPx }); sound.falls(place() === 'valley' && !indoors() ? 1 : 0); sound.inside(indoors()); };
+const settleIn = () => { const crowns = lake.crowns; spray.season(look().leaf, crowns && { crowns, under: underPx, lip: lipPx }); sound.falls(place() === 'valley' && !indoors() ? 1 : 0); sound.inside(indoors(), place()); };
 lake.onSplash = (x, z, power) => splash(x, z, power);
 function splash(x, z, power) { lake.splash(x, z, power); const [px, py] = project(x, 0, z); spray.splash(px, py, power); }
 env.setHour(17.4);
@@ -138,7 +138,7 @@ const G = {
   aim: { x: 0, z: 0.5, key: false }, lure: { x: 0, z: 0, y: 0 }, from: null, to: { x: 0, z: 0 },
   rod: 55, bend: 0, fish: [], suitor: null, fight: null, wait: 0, reelT: 0, shake: 0, jump: 9, climb: 14,
   auto: false, ai: { t: 0, hold: 0, move: 40 }, land: null, happy: 0, skyT: 70, gain: null, moving: false, shot: null, tag: null, saveT: 20, koiT: 15,
-  big: null, float: null, show: null, slap: null, hold: false, passT: 0,
+  big: null, float: null, show: null, slap: null, hold: false, passT: 0, flock: [],
 };
 const go = (state) => { G.state = state; G.st = 0; };
 const fromDock = (p) => Math.hypot(p.x - DOCK.x, p.z - DOCK.z);
@@ -155,7 +155,7 @@ function reachable(x, z) {
 
 // ---------------------------------------------------------------- 버튼들
 const NEXT_HOUR = { night: 6, dawn: 11.5, day: 18.4, dusk: 22.5 };
-const SKY_ORDER = ['clear', 'cloudy', 'rain', 'snow', 'fog'];
+const SKY_ORDER = ['clear', 'cloudy', 'rain', 'snow', 'fog'], skies = () => SKY_ORDER.filter((s) => !look().warm || s !== 'snow');      // 따뜻한 바다에는 눈이 오지 않는다
 const ui = createUi({
   save, sound,
   speed() {
@@ -163,7 +163,7 @@ const ui = createUi({
     return [`켜는 데 ${s(d)}초 걸렸어요`, `받기 ${s(a)} · 풍경 ${s(b - a)} · 그래픽 ${s(c - b)} · 첫 장 ${s(d - c)}`, `1초에 ${Math.round(pace.fps)}장 · 가장 긴 멈춤 ${(pace.worst / 1000).toFixed(2)}초`];
   },
   onPhase() { env.goToHour(NEXT_HOUR[phaseOf(env.hour)], 3); },
-  onWeather() { lake.changeSky(SKY_ORDER[(SKY_ORDER.indexOf(env.weather) + 1) % SKY_ORDER.length], 15); G.skyT = 180; },
+  onWeather() { const L = skies(); lake.changeSky(L[(L.indexOf(env.weather) + 1) % L.length], 15); G.skyT = 180; },
   onAuto() { save.auto = !save.auto; store(); G.down = false; G.auto = save.auto; G.ai.t = 0.6; hands.play = save.auto ? -1e9 : performance.now(); wake(); },
   onSound: (kind) => flipSound(kind),
   onFloat() { wake(); widget.press(); },
@@ -248,7 +248,7 @@ function developer(what, v) {
     if (indoors()) travel(place());
   }
   if (what === 'hour') env.goToHour({ dawn: 6.2, day: 12, dusk: 18.4, night: 22.5 }[v], 2);
-  if (what === 'sky') { lake.changeSky(v, 4); G.skyT = 240; }
+  if (what === 'sky' && skies().includes(v)) { lake.changeSky(v, 4); G.skyT = 240; }
   if (what === 'moon') { lake.night = v; env.goToHour(21.5, 1.5); lake.changeSky('clear', 1); G.skyT = 200; }
   if (what === 'sight') {
     const s = sightById[v], go2 = () => { env.cycle = true; env.tween = null; env.setHour({ firefly: 21.6, meteor: 22.5, owl: 21.6, aurora: 23, geese: 18.3, deer: 17.4 }[v] ?? 11); lake.changeSky('clear', 0.1); G.skyT = 200; lake.sights.start(v); };
@@ -314,12 +314,13 @@ function travel(to, then = null) {
     if (!inside && to !== place()) {
       setPlace(to);
       save.place = to;
+      if (!skies().includes(env.weather)) { env.setWeather('clear', true); env.snowCover = 0; }      // 눈 오던 곳에서 따뜻한 바다로
       pond.enter();
       G.hush = true;                                          // 새 풍경의 셰이더가 준비될 때까지 막 뒤에서 기다린다
       lake.enter(to);
       await Promise.all([lake.ready(), pond.ready]);
       G.hush = false;
-      Object.assign(G, { fish: [], suitor: null, fight: null, land: null, gain: null, wait: 0, shake: 0, jump: 9, big: null, float: null, show: null, slap: null, hold: false, passT: rnd(60, 150) });
+      Object.assign(G, { fish: [], flock: [], suitor: null, fight: null, land: null, gain: null, wait: 0, shake: 0, jump: 9, big: null, float: null, show: null, slap: null, hold: false, passT: rnd(60, 150) });
       ui.boss(null);
       stock();
     }
@@ -389,7 +390,7 @@ function haunt(sp, near = null) {
   return best;
 }
 function spawn() {
-  if (Math.random() < 0.045 && G.fish.filter((f) => f.who?.g).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
+  if (!look().warm && Math.random() < 0.045 && G.fish.filter((f) => f.who?.g).length < 2) { const g = wildKoi(place()); G.fish.push(koiSwim(g, rnd(18, 72), { who: { g } })); return; }      // 가끔 야생 비단잉어 (무늬는 없다)
   const sp = pickSpecies(phaseOf(env.hour), env.weather, place());
   G.fish.push(fishOf(sp, rollSize(), haunt(sp)));
 }
@@ -485,12 +486,15 @@ function updateFish(dt) {
   // 가끔 한 마리가 물 위로 뛰어오른다
   if ((G.jump -= dt) < 0) {
     G.jump = rnd(6, 15);
-    const list = G.fish.filter((f) => f.mode === 'swim' && f.fade > 0.9 && !f.leaving && !f.sp.shape.eel && !LOW.has(f.sp.id) && depthAt(f.x, f.z) > 0.3);
-    const odds = list.map((f) => (f.sp.leap ? 2 : 1));
+    const list = G.fish.filter((f) => f.mode === 'swim' && f.fade > 0.9 && !f.leaving && !f.sp.shape.eel && !LOW.has(f.sp.id) && (!f.sp.shape.form || f.sp.leap) && depthAt(f.x, f.z) > 0.3);
+    const odds = list.map((f) => (f.sp.leap ? 2.4 : 1));
     let r = Math.random() * odds.reduce((a, b) => a + b, 0);
     const f = list[odds.findIndex((o) => (r -= o) <= 0)];
-    if (f && env.cur.storm < 0.5) { f.jump = { t: 0, dir: Math.cos(f.head) < 0 ? -1 : 1, x: f.x, z: f.z }; f.hidden = true; splash(f.x, f.z, 0.45); sound.plop(0.35); }
+    if (f && env.cur.storm < 0.5) hop(f);
   }
+  // 날치는 한 마리가 날면 곁의 날치들이 잇달아 난다
+  for (const q of G.flock) if ((q.t -= dt) < 0 && !q.f.jump && q.f.mode === 'swim') hop(q.f, q.dir);
+  if (G.flock.length) G.flock = G.flock.filter((q) => q.t > 0);
 
   // 홍연어 같은 물고기는 폭포를 거슬러 이 못으로 뛰어오른다
   if (place() === 'valley' && (G.climb -= dt) < 0) { G.climb = rnd(26, 60); if (env.cur.storm < 0.5) climb(); }
@@ -510,6 +514,21 @@ function updateFish(dt) {
 }
 const CALM = { lake: 0.013, valley: 0.021, beach: 0.016 };      // 저절로 낚을 때 물고기가 찌를 알아보는 정도 (직접 낚을 때는 1)
 const JUMP = 1, HIGH = 40;   // 뛰어오르는 시간(초)과 높이(px)
+/** 뛰어오르는 모양: 걸리는 시간(초), 나아가는 거리, 높이(px). 날치는 날개를 펴고 물 위를 길게 미끄러지고, 쥐가오리는 크고 느리게 솟는다 */
+const hopOf = (sp) => (sp.shape.wing === 1 ? { time: 2.3, far: 7, high: 19, glide: true } : sp.id === 'manta' ? { time: 1.4, far: 2.7, high: 36 } : { time: JUMP, far: 2.1, high: HIGH });
+const hopUp = (H, k) => (H.glide ? H.high * Math.min(1, Math.sin(k * Math.PI) * 1.9) * (0.9 + 0.1 * Math.sin(k * 15)) : flight(k, H.high));
+function hop(f, way = Math.cos(f.head) < 0 ? -1 : 1) {
+  const H = hopOf(f.sp), clear = (d) => depthAt(f.x + d * H.far, f.z) > 0.12 && depthAt(f.x + d * H.far * 0.5, f.z) > 0.12, dir = H.glide && !clear(way) ? -way : way;
+  if (H.glide && !clear(dir)) return;
+  f.jump = { t: 0, dir, x: f.x, z: f.z, H };
+  f.hidden = true;
+  splash(f.x, f.z, H.glide ? 0.3 : 0.45);
+  sound.plop(0.35);
+  if (!H.glide || G.flock.length || f.led) return;
+  const mates = G.fish.filter((q) => q !== f && q.sp === f.sp && q.mode === 'swim' && !q.jump && q.fade > 0.8 && Math.hypot(q.x - f.x, q.z - f.z) < 7);
+  while (mates.length < 3) { const at = { x: f.x - dir * rnd(0.3, 1.6), z: f.z + rnd(-1.6, 1.6) }; if (depthAt(at.x, at.z) < 0.2) break; const q = fishOf(f.sp, rollSize(), at, { fade: 1, age: 40, led: true }); q.head = dir > 0 ? 0 : Math.PI; G.fish.push(q); mates.push(q); }
+  G.flock = mates.slice(0, 5).map((q, i) => ({ f: q, dir, t: 0.16 + i * 0.17 + rnd(0, 0.1) }));
+}
 /** 폭포 아래에서 한 마리가 솟구쳐 턱을 넘어온다 */
 function climb(sp = null) {
   if (!sp) {
@@ -535,12 +554,13 @@ function stepJump(f, dt) {
     if (k >= 1) { f.jump = null; f.hidden = false; f.head = Math.PI * 1.1; f.v = 1.2; }
     return;
   }
-  f.x = j.x + j.dir * 2.1 * Math.min(1, j.t / JUMP);
+  const H = j.H, T = H.time;
+  f.x = j.x + j.dir * H.far * Math.min(1, j.t / T);
   if (depthAt(f.x, f.z) < 0.1) { j.x += j.dir * -0.4; f.x = j.x; }
-  const k = Math.min(1, j.t / JUMP), [px, py] = project(f.x, 0, f.z);
-  if (k > 0.8 && !j.hit) { j.hit = true; splash(f.x, f.z, 0.9); sound.plop(0.5); }
-  if (k < 0.85) spray.drip(px - j.dir * f.len * 0.25, py - flight(k, HIGH), -j.dir * 6, 8, py, k < 0.4 ? 4 : 2);
-  if (j.t >= JUMP) { f.jump = null; f.hidden = false; f.head = j.dir > 0 ? 0 : Math.PI; f.v = 1; }
+  const k = Math.min(1, j.t / T), [px, py] = project(f.x, 0, f.z);
+  if (k > (H.glide ? 0.95 : 0.8) && !j.hit) { j.hit = true; splash(f.x, f.z, H.glide ? 0.4 : 0.9 * (f.len > 50 ? 1.4 : 1)); sound.plop(H.glide ? 0.25 : 0.5); }
+  if (k < (H.glide ? 0.3 : 0.85)) spray.drip(px - j.dir * f.len * 0.25, py - hopUp(H, k), -j.dir * 6, 8, py, k < 0.4 ? (H.glide ? 2 : 4) : 2);
+  if (j.t >= T) { f.jump = null; f.hidden = false; f.head = j.dir > 0 ? 0 : Math.PI; f.v = 1; }
 }
 function flee(f) { f.mode = 'flee'; f.t = 1.5; f.shy = 14; f.goal = haunt(f.sp); f.head += Math.PI * 0.6; }
 
@@ -1062,7 +1082,8 @@ function step(dt) {
   // 날씨는 가끔 저절로 바뀐다
   if ((G.skyT -= dt) < 0) {
     const r = Math.random();
-    lake.changeSky(r < 0.46 ? 'clear' : r < 0.64 ? 'cloudy' : r < 0.82 ? 'rain' : r < 0.91 ? 'snow' : 'fog');
+    const next = r < 0.46 ? 'clear' : r < 0.64 ? 'cloudy' : r < 0.82 ? 'rain' : r < 0.91 ? 'snow' : 'fog';
+    lake.changeSky(skies().includes(next) ? next : 'clear');
     G.skyT = rnd(110, 200);
   }
   lake.update(dt);
@@ -1091,12 +1112,19 @@ function pxCurve(x0, y0, cx, cy, x1, y1, c) {
   }
 }
 const rgb = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+/** 수족관 그림. 아직이면 false */
+const arts = {}, artOf = (id) => { if (!TANK[id]) return false; const im = (arts[id] ||= Object.assign(new Image(), { src: 'data:image/png;base64,' + TANK[id][2] })); return im.complete && im.naturalWidth ? im : false; };
 /** 공중의 물고기. 자세마다 점을 새로 찍고, sea 를 주면 수면 아래는 그리지 않는다. */
 const poses = new Map(), SHADE = '#10242e';      // SHADE: 아직 정체를 모르는 히든 물고기
 function leap(sp, len, x, y, angle, flex, wag, flip, sea = null, flat = null) {
   const a = Math.round(angle * 8) / 8, b = Math.round(flex * 4) / 4, w = Math.round(wag * 2) / 2, key = [sp.id, len, a, b, w, flip, flat].join();
   let pic = poses.get(key);
-  if (!pic) { if (poses.size > 80) poses.clear(); poses.set(key, (pic = fishSprite(sp, len, { angle: a, flex: b, wag: w, flip, flat }))); }
+  if (!pic) {
+    const art = sp.shape.form || sp.shape.wing || sp.shape.bill ? artOf(sp.id) : null;
+    if (art === false && sp.shape.form) return;                                   // 그림을 아직 받지 못했다
+    if (poses.size > 80) poses.clear();
+    poses.set(key, (pic = art ? artSprite(art, TANK[sp.id], len, { angle: a, flex: b, flip, flat }) : fishSprite(sp, len, { angle: a, flex: b, wag: w, flip, flat })));
+  }
   const px = Math.round(x) - pic.cx, py = Math.round(y) - pic.cy, h = sea === null ? pic.height : Math.min(pic.height, Math.round(sea) - py);
   if (h <= 0) return;
   g.drawImage(pic, 0, 0, pic.width, h, px, py, pic.width, h);
@@ -1114,8 +1142,9 @@ function drawOver() {
     const k = clamp(f.jump.t / CLIMB, 0, 1), [x, y] = climbAt(f.jump, k);
     leap(f.sp, Math.round(f.len), x, y, -1.15 + k * 1.9, 0.9 * Math.sin(k * 12), Math.sin(k * 26) * 0.9, true, k > 0.7 ? project(f.x, 0, f.z)[1] + 1 : null, f.veil ? SHADE : null);
   } else if (f.jump) {
-    const k = clamp(f.jump.t / JUMP, 0, 1), [x, y] = project(f.x, 0, f.z);
-    leap(f.sp, Math.round(f.len), x, y + f.len * 0.3 * Math.abs(k * 2 - 1) ** 3 - flight(k, HIGH), (k - 0.5) * 2.1, 0.9 * Math.sin(k * 9), Math.sin(k * 16) * 0.8, f.jump.dir < 0, y + 1, f.veil ? SHADE : null);
+    const H = f.jump.H, k = clamp(f.jump.t / H.time, 0, 1), [x, y] = project(f.x, 0, f.z);
+    leap(f.sp, Math.round(f.len * (H.glide ? 1.15 : 1)), x, y + f.len * 0.3 * Math.abs(k * 2 - 1) ** 3 * (H.glide ? 0.3 : 1) - hopUp(H, k), H.glide ? (k - 0.5) ** 3 * 4 : (k - 0.5) * 2.1, H.glide ? 0 : 0.9 * Math.sin(k * 9), Math.sin(k * 16) * 0.8, f.jump.dir < 0, y + 1, f.veil ? SHADE : null);
+    if (H.glide && k > 0.1 && k < 0.92) { g.fillStyle = 'rgba(8,60,90,.28)'; g.fillRect(Math.round(x - f.len * 0.3), Math.round(y), Math.round(f.len * 0.6), 1); }      // 물에 비친 그림자
   }
   lake.sights.over(g);
   drawSlap();
