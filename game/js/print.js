@@ -1,7 +1,10 @@
 // 주인의 그림, 흔적 그림, 그리고 어탁(먹을 묻혀 한지에 찍어 낸 물고기).
 import { INK, LORDART, TRACEART } from './pics.js';
+import { file } from './files.js';
 
-const cache = {}, load = (key, b64) => (cache[key] ||= (() => { const im = Object.assign(new Image(), { src: 'data:image/png;base64,' + b64 }); return im.decode().then(() => im); })());
+const cache = {}, fetched = (key, src) => (cache[key] ||= (() => { const im = Object.assign(new Image(), { src }); return im.decode().then(() => im, (e) => { cache[key] = null; throw e; }); })()), load = (key, b64) => fetched(key, 'data:image/png;base64,' + b64);
+/** 주인의 촘촘한 그림: card 는 파일 하나, small 은 받아 둔 묶음에 */
+const fineArt = (id, size) => fetched(id + size, size === 'card' ? file(`art/lord/${id}.webp`) : 'data:image/webp;base64,' + LORDART[id].small[2]);
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 
 export function tracePicture(id, i, found = true) {
@@ -11,14 +14,14 @@ export function tracePicture(id, i, found = true) {
 }
 /** 주인의 모습. 흔적을 found 개 모은 만큼 꼬리부터 드러나고 나머지는 그림자로 남는다 */
 export function lordPicture(id, found = 6, size = 'card') {
-  const [w, h, b64] = LORDART[id][size], c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
-  load(id + size, b64).then((im) => {
+  const [w, h] = LORDART[id][size], c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+  fineArt(id, size).then((im) => {
     g.drawImage(im, 0, 0);
     if (found >= 6) return;
     const d = g.getImageData(0, 0, w, h), q = d.data;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (q[i + 3] && (x / w) * 6 + (hash(x >> 1, y >> 1) - 0.5) * 0.9 > found - (found ? 0 : 1)) { q[i] = 34; q[i + 1] = 30; q[i + 2] = 40; q[i + 3] = 255; } }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (q[i + 3] && (x / w) * 6 + (hash(x >> 2, y >> 2) - 0.5) * 0.9 > found - (found ? 0 : 1)) { q[i] = 34; q[i + 1] = 30; q[i + 2] = 40; q[i + 3] = 255; } }
     g.putImageData(d, 0, 0);
-  });
+  }).then(() => c.done?.(), () => {});
   return c;
 }
 /** 솟구치는 그림 한 장 [그림, 가운데 x, y]. 아직 못 읽었으면 null */
@@ -35,15 +38,15 @@ function seal(g, x, y) {
 }
 /** 칸에 넣을 작은 어탁 */
 export function takbonSmall(id) {
-  const [w, h, b64] = LORDART[id].small, c = canvas(62, 44), g = c.getContext('2d');
-  for (let y = 0; y < 44; y++) for (let x = 0; x < 62; x++) { g.fillStyle = hash(x >> 1, y) > 0.8 ? '#e4d6b2' : '#f0e6ca'; g.fillRect(x, y, 1, 1); }
-  load(id + 'small', b64).then((im) => {
+  const [w, h] = LORDART[id].small, c = canvas(124, 88), g = c.getContext('2d');
+  for (let y = 0; y < 88; y++) for (let x = 0; x < 124; x += 2) { g.fillStyle = hash(x >> 2, y) > 0.8 ? '#e4d6b2' : '#f0e6ca'; g.fillRect(x, y, 2, 1); }
+  fineArt(id, 'small').then((im) => {
     const t = canvas(w, h), q = t.getContext('2d', { willReadFrequently: true });
     q.drawImage(im, 0, 0);
-    const d = q.getImageData(0, 0, w, h).data, x0 = Math.round((56 - w) / 2), y0 = Math.round((44 - h) / 2);
+    const d = q.getImageData(0, 0, w, h).data, x0 = Math.round((114 - w) / 2), y0 = Math.round((84 - h) / 2);
     for (let i = 0; i < w * h; i++) if (d[i * 4 + 3]) { const l = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11, v = l + (hash(i % w, (i / w) | 0) - 0.5) * 46; g.fillStyle = v < 70 ? '#23252f' : v < 115 ? '#4a4c55' : v < 165 ? '#7f7c76' : '#b9b09b'; g.fillRect(x0 + (i % w), y0 + ((i / w) | 0), 1, 1); }
-    g.fillStyle = '#b32f22'; g.fillRect(53, 32, 6, 6); g.fillStyle = '#f0e2c2'; g.fillRect(55, 34, 2, 2);
-  });
+    g.fillStyle = '#b32f22'; g.fillRect(106, 66, 13, 13); g.fillStyle = '#f0e2c2'; g.fillRect(110, 72, 5, 4); for (const [x, y] of [[109, 69], [112, 68], [115, 69]]) g.fillRect(x, y, 2, 2);
+  }).then(() => c.done?.(), () => {});
   return c;
 }
 /** 어탁 한 장 (216x116) */

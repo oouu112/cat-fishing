@@ -29,6 +29,7 @@
 | [three.js](https://threejs.org) | 3D 그리기 | MIT |
 | [noxe-pixel-engine](https://github.com/danieljan-design/noxe-pixel-engine) | 픽셀 화면, 하늘과 물, 음악과 자연의 소리 | MIT |
 | [Galmuri](https://github.com/quiple/galmuri) | 글꼴 | SIL OFL 1.1 |
+| [BarramundiFish](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish) (Microsoft, Khronos glTF Sample Assets) | 물고기 비늘의 결 | CC0 |
 | [Great Horned Owl Duet](https://freesound.org/people/felix.blume/sounds/612651/) (felix.blume) | 부엉이 울음 | CC0 |
 
 이용 조건의 온전한 글은 `game/vendor`와 `game/sound`의 LICENSE.txt에 있어요.

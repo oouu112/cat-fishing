@@ -4,6 +4,7 @@
 //            t 이마의 붉은 해, m 금속빛(1 금 2 은), r 보석비늘, d 용비늘
 import { byId } from './fish.js';
 import { KOI } from './koiart.js';
+import { file } from './files.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** 씨앗에서 늘 같은 순서로 나오는 0..1 */
@@ -153,12 +154,15 @@ export function child(a, b, r = Math.random, gifts = {}, luck = 0) {
 }
 
 // ---------------------------------------------------------------- 옆모습 그림 (카드, 도감, 수족관)
-const maps = {}, waiting = [];
-let left = Object.keys(KOI).length;
-for (const [size, [w, h, art, map]] of Object.entries(KOI)) {
-  const read = (b64) => { const im = Object.assign(new Image(), { src: 'data:image/png;base64,' + b64 }); return im.decode().then(() => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.drawImage(im, 0, 0); return g.getImageData(0, 0, w, h).data; }); };
-  Promise.all([read(art), read(map)]).then(([a, m]) => { maps[size] = { w, h, a, m }; if (!--left) for (const f of waiting.splice(0)) f(); });
+const maps = {}, asked = {}, waiting = {};
+/** 바탕 그림을 읽는다. 연못에서 헤엄치는 크기(tank, small)는 게임에 들어 있고, 카드와 도감의 촘촘한 크기(big, mid, mini)는 처음 쓸 때 받는다 */
+function base(size) {
+  const [w, h, art, map] = KOI[size], at = (b64, name) => (b64 ? 'data:image/png;base64,' + b64 : file(`art/koi/${name}.webp`));
+  const read = (src) => { const im = Object.assign(new Image(), { src }); return im.decode().then(() => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.drawImage(im, 0, 0); return g.getImageData(0, 0, w, h).data; }); };
+  return (asked[size] ||= Promise.all([read(at(art, size)), read(at(map, size + '-map'))]).then(([a, m]) => { maps[size] = { w, h, a, m }; for (const f of (waiting[size] || []).splice(0)) f(); }).catch(() => { asked[size] = null; }));
 }
+const FIRST = ['tank', 'small'];
+FIRST.forEach(base);
 function fill(c, g, size) {
   const { w, h, a, m } = maps[size], P = pattern(g), q = c.getContext('2d'), im = q.createImageData(w, h), o = im.data, coloured = !(g.b === 0 && !g.m) || g.d;
   for (let i = 0; i < w * h * 4; i += 4) {
@@ -185,16 +189,25 @@ function fill(c, g, size) {
   q.putImageData(im, 0, 0);
 }
 const SIDE = new Map();
-/** 옆모습 캔버스. size big(카드) tank(수족관) small(칸) */
+/** 무늬를 입힌 그림 그대로(고치지 말 것). 바탕을 아직 못 받았으면 null. size big(카드) mid(고른 한 마리) mini(칸) 은 촘촘한 그림, tank small 은 연못에서 헤엄치는 크기 */
+export function koiPlain(g, size) {
+  const key = size + keyOf(g);
+  if (!maps[size]) { base(size); return null; }
+  if (!SIDE.has(key)) { const s = document.createElement('canvas'); [s.width, s.height] = KOI[size]; fill(s, g, size); if (SIDE.size > 160) SIDE.clear(); SIDE.set(key, s); }
+  return SIDE.get(key);
+}
+/** 화면에 놓을 옆모습 캔버스 */
 export function koiSide(g, size = 'big') {
-  const c = document.createElement('canvas'), key = size + keyOf(g);
+  const c = document.createElement('canvas');
   [c.width, c.height] = KOI[size];
-  const go = () => { let s = SIDE.get(key); if (!s) { s = document.createElement('canvas'); [s.width, s.height] = KOI[size]; fill(s, g, size); if (SIDE.size > 90) SIDE.clear(); SIDE.set(key, s); } c.getContext('2d').drawImage(s, 0, 0); };
-  if (left) waiting.push(go); else go();
+  const go = () => { c.getContext('2d').drawImage(koiPlain(g, size), 0, 0); c.done?.(); };
+  if (maps[size]) go(); else { (waiting[size] ||= []).push(go); base(size); }
   return c;
 }
-export const koiLoaded = () => !left;
-export const koiReady = () => (left ? new Promise((ok) => waiting.push(ok)) : Promise.resolve());
+/** 카드에 쓸 큰 그림의 바탕을 미리 받아 둔다 */
+export const koiAhead = () => base('big');
+export const koiLoaded = () => FIRST.every((k) => maps[k]);
+export const koiReady = () => Promise.all(FIRST.map(base));
 
 // ---------------------------------------------------------------- 물고기로 다루기
 const FISH = new Map(), carp = byId.carp;

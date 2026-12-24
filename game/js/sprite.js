@@ -173,26 +173,64 @@ export function fishSprite(sp, L, { angle = 0, flex = 0, wag = 0, flip = false, 
   return cv;
 }
 
-/** 도감 그림을 줄이고 기울여 만든 한 장. 날개나 부리처럼 보통 물고기와 생김새가 다른 종이 뛰어오를 때 쓴다. art [가로, 세로], im 그림, L 몸길이(점) */
-export function artSprite(im, [w, h], L, { angle = 0, flex = 0, flip = false, flat = null } = {}) {
-  const k = Math.max(0.3, (L * 1.18) / Math.max(w, h * 1.1)), R = Math.ceil((Math.hypot(w, h) * k) / 2) + 3, D = R * 2, src = document.createElement('canvas'), q = src.getContext('2d', { willReadFrequently: true }), cv = document.createElement('canvas'), g = cv.getContext('2d');
-  src.width = w; src.height = h;
-  q.drawImage(im, 0, 0);
-  const S = q.getImageData(0, 0, w, h).data, ca = Math.cos(angle), sa = Math.sin(angle), out = new Uint8ClampedArray(D * D * 4), f = flat && num(flat), hit = (x, y) => x >= 0 && y >= 0 && x < D && y < D && out[(y * D + x) * 4 + 3] === 255;
-  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) { // 점 하나를 넷으로 나눠 살펴 가장 많이 덮은 색을 쓴다
-    let n = 0, r0 = 0, g0 = 0, b0 = 0;
-    for (const [i, j] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-      const dx = (x + i - R) * (flip ? -1 : 1), dy = y + j - R, u = (dx * ca + dy * sa) / k, v = (dy * ca - dx * sa) / k + Math.sin((u / w + 0.5) * 3.2) * flex * h * 0.12, X = Math.floor(u + w / 2), Y = Math.floor(v + h / 2);
-      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-      const o = (Y * w + X) * 4;
-      if (S[o + 3] > 120) { n++; r0 += S[o]; g0 += S[o + 1]; b0 += S[o + 2]; }
+/** 새로 찍은 세밀한 그림(점의 색과 자리)을 한 번 읽어 둔다 */
+const READ = new WeakMap();
+function pixels(im, w, h) {
+  if (READ.has(im)) return READ.get(im);
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), out = new Int32Array(w * h).fill(-1);
+  c.width = w; c.height = h;
+  g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 120) out[i] = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2];
+  READ.set(im, out);
+  return out;
+}
+/**
+ * 도감의 세밀한 그림을 등뼈를 따라 휘고 기울여, 화면의 점 크기로 다시 찍은 한 장. 뛰어오르고 낚아 올릴 때 쓴다.
+ * 점마다 그 자리에 모인 아홉 색 가운데 평균에 가장 가까운 색을 골라, 줄여도 흐려지지 않는다. art [그림, 가로, 세로, 눈의 가로, 눈의 세로], L 몸길이(점), 나머지는 fishSprite 와 같다
+ */
+export function artSprite([im, w, h, ex, ey], L, { angle = 0, flex = 0, wag = 0, flip = false, flat = null } = {}) {
+  const src = pixels(im, w, h), k = Math.max(0.2, (L * 1.18) / Math.max(w, h * 1.1)), R = Math.ceil((Math.hypot(w, h) * k) / 2) + 4, D = R * 2, W = D * SS, sub = new Int32Array(W * W).fill(-1), N = 40, bone = [];
+  { let x = 0, y = 0; const len = w * k; for (let i = 0; i <= N; i++) { const u = i / N, a = flex * (u - 0.45) * (0.5 + u) + wag * Math.max(0, u - 0.55) * 1.1; bone.push([x, y, a]); x -= (Math.cos(a) * len) / N; y -= (Math.sin(a) * len) / N; } }
+  const c0 = bone[N >> 1], ca = Math.cos(angle), sa = Math.sin(angle), fx = flip ? -1 : 1, st = 0.72 / (SS * k);
+  for (let sx = st / 2; sx < w; sx += st) {
+    const t = (1 - sx / w) * N, i = Math.min(N - 1, Math.floor(t)), f = t - i, p = bone[i], q = bone[i + 1], a = p[2] + (q[2] - p[2]) * f, c = Math.cos(a), d = Math.sin(a), x0 = p[0] + (q[0] - p[0]) * f - c0[0], y0 = p[1] + (q[1] - p[1]) * f - c0[1], col = Math.floor(sx);
+    for (let sy = st / 2; sy < h; sy += st) {
+      const v = src[Math.floor(sy) * w + col];
+      if (v < 0) continue;
+      const off = (sy - h / 2) * k, x = x0 - d * off, y = y0 + c * off, X = Math.floor(((x * ca - y * sa) * fx + R) * SS), Y = Math.floor((x * sa + y * ca + R) * SS);
+      if (X >= 0 && Y >= 0 && X < W && Y < W) sub[Y * W + X] = v;
     }
-    if (n > 1) out.set(f ? [(f >> 16) & 255, (f >> 8) & 255, f & 255, 255] : [r0 / n, g0 / n, b0 / n, 255], (y * D + x) * 4);
   }
-  if (!f) for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) { const o = (y * D + x) * 4; if (!out[o + 3] && (hit(x - 1, y) || hit(x + 1, y) || hit(x, y - 1) || hit(x, y + 1))) { out[o] = 24; out[o + 1] = 34; out[o + 2] = 52; out[o + 3] = 254; } }
-  for (let i = 3; i < out.length; i += 4) if (out[i] === 254) out[i] = 255;
+  const avg = new Float32Array(D * D * 3), on = new Uint8Array(D * D), out = new Int32Array(D * D).fill(-1);
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    let n = 0, r = 0, g = 0, b = 0;
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const v = sub[(y * SS + j) * W + x * SS + i]; if (v >= 0) { n++; r += v >> 16; g += (v >> 8) & 255; b += v & 255; } }
+    if (n < 4) continue;
+    const o = y * D + x;
+    on[o] = 1; avg[o * 3] = r / n; avg[o * 3 + 1] = g / n; avg[o * 3 + 2] = b / n;
+  }
+  for (let y = 1; y < D - 1; y++) for (let x = 1; x < D - 1; x++) {
+    const o = y * D + x;
+    if (!on[o]) continue;
+    const m = [0, 0, 0]; let n = 0;                                               // 둘레와의 차이를 조금 키워, 작은 점에서도 무늬가 또렷하다
+    for (const e of [o - 1, o + 1, o - D, o + D]) if (on[e]) { n++; for (let i = 0; i < 3; i++) m[i] += avg[e * 3 + i]; }
+    for (let i = 0; i < 3; i++) m[i] = avg[o * 3 + i] + (n ? (avg[o * 3 + i] - m[i] / n) * 0.55 : 0);
+    let best = 1e9;
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const v = sub[(y * SS + j) * W + x * SS + i]; if (v < 0) continue; const e = ((v >> 16) - m[0]) ** 2 + (((v >> 8) & 255) - m[1]) ** 2 * 1.6 + ((v & 255) - m[2]) ** 2 * 0.7; if (e < best) { best = e; out[o] = v; } }
+  }
+  const edge = [];                                                                // 바깥 테두리: 맞닿은 색을 어둡고 푸르게
+  for (let y = 1; y < D - 1; y++) for (let x = 1; x < D - 1; x++) { const o = y * D + x; if (out[o] >= 0) continue; const q = [o - 1, o + 1, o - D, o + D].filter((e) => out[e] >= 0); if (q.length) edge.push([o, mix(out[q[0]], NAVY, 0.74)]); }
+  for (const [o, c] of edge) out[o] = c;
+  if (ex) { // 눈은 줄이면 뭉개지므로 자리를 재어 또렷하게 다시 찍는다: 검은 눈동자에 흰 점 하나
+    const t = (1 - ex / w) * N, i = Math.min(N - 1, Math.floor(t)), f = t - i, p = bone[i], q = bone[i + 1], a = p[2] + (q[2] - p[2]) * f, off = (ey - h / 2) * k, x = p[0] + (q[0] - p[0]) * f - c0[0] - Math.sin(a) * off, y = p[1] + (q[1] - p[1]) * f - c0[1] + Math.cos(a) * off;
+    const big = L >= 42, X = Math.floor((x * ca - y * sa) * fx + R - (big ? 0.5 : 0)), Y = Math.floor(x * sa + y * ca + R - (big ? 0.5 : 0)), dab = (i, j, c) => { const o = (Y + j) * D + X + i; if (out[o] >= 0) out[o] = c; };
+    if (big) { dab(0, 0, 0x0c0f18); dab(1, 0, 0x0c0f18); dab(0, 1, 0x0c0f18); dab(1, 1, 0x0c0f18); dab(flip ? 0 : 1, 0, 0xf4f1e6); } else { dab(0, 0, 0x0c0f18); dab(flip ? 1 : -1, 0, 0xe2d9b4); }
+  }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), im2 = g.createImageData(D, D), f = flat && num(flat);
   cv.width = cv.height = D;
-  g.putImageData(new ImageData(out, D, D), 0, 0);
+  for (let o = 0; o < D * D; o++) if (out[o] >= 0) { const q = f || out[o]; im2.data.set([(q >> 16) & 255, (q >> 8) & 255, q & 255, 255], o * 4); }
+  g.putImageData(im2, 0, 0);
   cv.cx = cv.cy = R;
   return cv;
 }

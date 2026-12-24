@@ -2,11 +2,12 @@
 // 방의 배경은 art/ 의 그림이고, 물속과 물고기는 여기서 그린다.
 import { byId, topFish, topLength, LOW } from './fish.js';
 import { file } from './files.js';
-import { TANK } from './pics.js';
+import { TANK } from './tankart.js';
 import { KOI } from './koiart.js';
 import { koiSide, koiLoaded } from './koi.js';
 
 export const HOME_W = 452, HOME_H = 184;
+const HD = 2;                              // 물고기는 방의 점 하나를 넷으로 나눠 촘촘하게 그린다
 const ZOOM = 84 / 52;                      // 큰 화면의 어항은 이만큼 가까이서 본다
 /** 그리는 크기 두 가지: small 은 물고기 집 화면, wide 는 호수 대신 띄워 두는 큰 화면 */
 const SMALL = { w: 452, h: 184, art: '',
@@ -42,7 +43,6 @@ const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = 
 /** 점마다 색을 정해 그림 한 장을 만든다. f(x, y) → [r, g, b, a] 또는 null */
 function paint(w, h, f) { const [c, g] = sheet(w, h), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = f(x, y); if (q) im.data.set([q[0], q[1], q[2], q[3] ?? 255], (y * w + x) * 4); } g.putImageData(im, 0, 0); return c; }
 const image = (src) => { const im = new Image(); im.src = src; return im; };
-const png = (b64) => image('data:image/png;base64,' + b64);
 const ready = (im) => im.complete && im.naturalWidth > 0;
 
 const ART = {};
@@ -55,7 +55,7 @@ function strokes({ id, sp, art }, strong = 1, tilt = 0) {
   if (SPRITE[id]?.sets[key]) return SPRITE[id].sets[key];
   if (art && !koiLoaded()) return null;
   if (art && !SPRITE[id]) { const old = Object.keys(SPRITE).filter((k) => k.includes('koi:')); if (old.length > 40) delete SPRITE[old[0]]; }      // 떠난 비단잉어의 그림은 버린다
-  const s = (SPRITE[id] ||= { im: art ? koiSide(sp.genes, art) : png(TANK[id][2]), sets: [] });
+  const s = (SPRITE[id] ||= { im: art ? koiSide(sp.genes, art) : image(file(`art/tank/${id}.webp`)), sets: [] });
   if (!art && !ready(s.im)) return null;
   const [w, h] = art ? KOI[art] : TANK[id], amp = Math.max(1, w * 0.045) * (strong ? 1 : 0.45) * (UPRIGHT.has(id) ? 0 : STIFF.has(id) ? 0.4 : 1), long = LONG.has(id), lean = UPRIGHT.has(id) ? 0 : tilt * 0.085, room = 4 + Math.ceil((w / 2) * Math.abs(lean));
   return (s.sets[key] = Array.from({ length: 8 }, (_, i) => {
@@ -156,10 +156,11 @@ const netAt = (i, P) => (nets[P.w + '_' + i] ||= paint(P.w / 2, P.h / 2, (x, y) 
 /** wide 를 주면 호수 대신 띄워 두는 큰 화면(640×360)으로 만든다 */
 export function createHome(canvas, wide = false) {
   const L = wide ? WIDE : SMALL, W = L.w, H = L.h, BOWL = L.bowl, T = L.tank, POND = L.pond, sand = 13 * (T.h / TH);
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * HD;
+  canvas.height = H * HD;
   const g = canvas.getContext('2d'), layers = {};
   g.imageSmoothingEnabled = false;
+  g.scale(HD, HD);                         // 방과 물은 지금까지처럼 방의 점으로 그린다
   let kind = 'bowl', fish = [], bits = [], food = [], label = null, t = 0, eggs = [], pick = null, love = 4;
   const layer = (name, look, make) => (layers[name + look] ||= make(look, L));
   /** 헤엄칠 수 있는 범위 [왼쪽, 오른쪽, 위, 아래] (f 의 몸이 벽에 닿지 않게) */
@@ -191,7 +192,7 @@ export function createHome(canvas, wide = false) {
     }
   }
   function born(e, i) {
-    const sp = e.sp || byId[e.id], q = clamp((e.cm - sp.size[0]) / (sp.size[1] - sp.size[0]), 0, 1), art = sp.koi ? (e.cm < 40 ? 'small' : 'tank') : '', [w, h] = art ? KOI[art] : TANK[e.id];
+    const sp = e.sp || byId[e.id], q = clamp((e.cm - sp.size[0]) / (sp.size[1] - sp.size[0]), 0, 1), art = sp.koi ? (e.cm < 40 ? 'small' : 'tank') : '', [w, h] = art ? KOI[art] : TANK[e.id].map((v) => v / HD);
     const f = { id: e.id, sp, art, cm: e.cm, w, h, len: sp.koi ? yardLength(e.cm) : topLength(sp, q) * 0.86, dir: Math.random() < 0.5 ? -1 : 1, turn: 0, v: 0, head: rnd(0, TAU), bend: 0, phase: rnd(0, 8), z: hash(i, e.id.length), t: 0, x: 0, y: 0, tx: 0, ty: 0, vy: 0, rest: false, push: 0, kick: rnd(0, 2), work: 0.2, tilt: 0 };
     const big = clamp((kind === 'yard' ? f.len : w) / 90, 0.1, 1.2);
     f.speed = 4.6 + 4.4 * Math.sqrt(big);                  // 느긋하게 갈 때의 빠르기(px/초). 큰 물고기는 몸집에 견주면 더 느리다
@@ -261,21 +262,21 @@ export function createHome(canvas, wide = false) {
   function drawFish(f, look) {
     if (kind === 'yard') {
       const pose = [Math.round(f.head * 12), Math.floor(f.phase * 1.6), Math.round(f.bend * 8), look].join();
-      if (f.pose !== pose) { f.pose = pose; f.runs = topFish(f.sp, f.len, Math.round(f.head * 12) / 12, Math.floor(f.phase * 1.6) / 1.6, Math.round(f.bend * 8) / 8, look === 'night' ? 0.34 : 0.1, waterOf(look), f.runs || []); }
-      const x = Math.round(f.x), y = Math.round(f.y), q = f.runs, dx = f.len > 14 ? 2 : 1, dy = f.len > 14 ? 4 : 3;      // 바닥에 지는 그림자
+      if (f.pose !== pose) { f.pose = pose; f.runs = topFish(f.sp, f.len * HD, Math.round(f.head * 12) / 12, Math.floor(f.phase * 1.6) / 1.6, Math.round(f.bend * 8) / 8, look === 'night' ? 0.34 : 0.1, waterOf(look), f.runs || []); }
+      const x = Math.round(f.x * HD) / HD, y = Math.round(f.y * HD) / HD, q = f.runs, dx = f.len > 14 ? 2 : 1, dy = f.len > 14 ? 4 : 3;      // 바닥에 지는 그림자
       g.fillStyle = 'rgba(10,30,36,.26)';
-      for (let i = 0; i < q.length; i += 4) g.fillRect(x + q[i] + dx, y + q[i + 1] + dy, q[i + 2], 1);
-      for (let i = 0; i < q.length; i += 4) { g.fillStyle = '#' + q[i + 3].toString(16).padStart(6, '0'); g.fillRect(x + q[i], y + q[i + 1], q[i + 2], 1); }
+      for (let i = 0; i < q.length; i += 4) g.fillRect(x + q[i] / HD + dx, y + q[i + 1] / HD + dy, q[i + 2] / HD, 1 / HD);
+      for (let i = 0; i < q.length; i += 4) { g.fillStyle = '#' + q[i + 3].toString(16).padStart(6, '0'); g.fillRect(x + q[i] / HD, y + q[i + 1] / HD, q[i + 2] / HD, 1 / HD); }
       return;
     }
     f.hard = f.work > (f.hard ? 0.34 : 0.5) ? 1 : 0;
     const s = strokes(f, f.hard, f.tilt);
     if (!s) return;
-    const pic = s[Math.floor(f.phase) & 7], k = f.dir * Math.cos(ease(f.turn) * Math.PI), w = Math.max(3, Math.round(f.w * Math.max(0.2, Math.abs(k)))), bob = LOW.has(f.id) ? 0 : Math.sin(t * 0.55 + f.z * 9) * 0.9;      // 가만히 있어도 물결에 살짝 오르내린다
+    const pic = s[Math.floor(f.phase) & 7], k = f.dir * Math.cos(ease(f.turn) * Math.PI), w = Math.max(3, Math.round(f.w * HD * Math.max(0.2, Math.abs(k))) / HD), bob = LOW.has(f.id) ? 0 : Math.sin(t * 0.55 + f.z * 9) * 0.9;      // 가만히 있어도 물결에 살짝 오르내린다
     g.save();
-    g.translate(Math.round(f.x), Math.round(f.y + bob));
+    g.translate(Math.round(f.x * HD) / HD, Math.round((f.y + bob) * HD) / HD);
     if (k < 0) g.scale(-1, 1);
-    g.drawImage(pic, -(w >> 1), -(pic.height >> 1), w, pic.height);
+    g.drawImage(pic, -Math.round((w * HD) / 2) / HD, -(pic.height >> 1) / HD, w, pic.height / HD);
     g.restore();
   }
   function glow(f) {
