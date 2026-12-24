@@ -424,7 +424,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     const list = SPECIES.filter((sp) => save.log[sp.id] && fitsHome(kind, sp)), old = shelf.querySelector('.scroll'), at = old ? [old.scrollLeft, old.scrollTop] : [0, 0], row = el('div', 'row scroll');
     for (const k of tame) { const b = button('on', () => { if (!moveKoi(save, k.i, canMove(save, 'yard') ? 'yard' : 'box')) return sound.no(); sound.plop(0.25); onChange(); settle(); drawHome(); }, fine(koiSide(k.g, 'mini'))); b.title = koiName(k.g); b.setAttribute('aria-label', `${koiName(k.g)} 연못으로 보내기`); row.append(b); }
     for (const sp of list) {
-      const on = inside.includes(sp.id), b = button(on ? 'on' : '', () => { if (moveFish(save, kind, sp.id)) { sound.plop(on ? 0.25 : 0.5); onChange(); settle(); } else { sound.no(); bar.lastChild.classList.add('full'); setTimeout(() => bar.lastChild.classList.remove('full'), 500); return; } drawHome(); }, sized(fishPicture(sp.id, 'small'), 60, 42));
+      const on = inside.includes(sp.id), b = button(on ? 'on' : '', () => { if (moveFish(save, kind, sp.id)) { sound.plop(on ? 0.25 : 0.5); onChange(); settle(); } else { sound.no(); bar.lastChild.classList.add('full'); setTimeout(() => bar.lastChild.classList.remove('full'), 500); return; } drawHome(); }, fine(fishPicture(sp.id, 'small')));
       b.title = sp.name;
       b.setAttribute('aria-label', `${sp.name} ${on ? '빼기' : '넣기'}`);
       b.setAttribute('aria-pressed', on);
