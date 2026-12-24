@@ -10,7 +10,7 @@ export const LORDS = [
   { id: 'mir', at: 'valley', name: '미르', title: '계곡의 주인', size: [178, 246], gift: 'dragon', note: '폭포를 오르면 용이 된다는 잉어예요',
     traces: [['금가루 묻은 돌', '금빛 몸을 비비고 갔어요'], ['손바닥만 한 비늘', '물에 담그면 푸르게 빛나요'], ['부러진 낚싯대', '줄이 끝까지 풀려 나갔어요'], ['긁힌 바위', '폭포를 오르려다 남긴 자국 같아요'], ['오래된 그림 조각', '폭포를 오른 잉어는 용이 된대요'], ['푸른 구슬', '귀를 대면 물소리가 들려요']] },
 ];
-export const lordById = Object.fromEntries(LORDS.map((l) => [l.id, l])), lordOf = (place) => LORDS.find((l) => l.at === place);
+export const lordById = Object.fromEntries(LORDS.map((l) => [l.id, l])), lordOf = (place) => LORDS.find((l) => l.at === place) || LORDS[0];
 export const TRACES = 6, TIRED = 3;
 const NEED = [170, 540, 900, 1200, 1500, 1500], BOUT = 1000;                    // 흔적을 하나씩 찾기까지, 다시 겨루기까지 걸리는 시간(초)
 

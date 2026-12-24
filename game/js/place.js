@@ -1,7 +1,7 @@
-// 장소: 땅의 높이와 물 깊이, 장소마다 다른 색. 호수, 산골 계곡 가운데 지금 있는 곳을 기억한다.
+// 장소: 땅의 높이와 물 깊이, 장소마다 다른 색. 호수, 산골 계곡, 야자수 해변 가운데 지금 있는 곳을 기억한다.
 import * as K from '../vendor/noxe/scenes/kit.js';
 
-const n = K.noise2(31), v1 = K.noise2(404), v2 = K.noise2(91);
+const n = K.noise2(31), v1 = K.noise2(404), v2 = K.noise2(91), b1 = K.noise2(1207);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** 호수: 넓고 완만하다 */
@@ -86,12 +86,35 @@ function cliff(x, d) {
   return h + (Math.max(h, soil0 + (d - 2.2) * 0.12) - h) * K.smoothstep(1.75, 2.35, d);
 }
 
+// ---------------------------------------------------------------- 야자수 해변
+/** x 에서 바닷물이 백사장에 닿는 앞쪽 자리 (z). 활처럼 휜 만이다 */
+export const shoreAt = (x) => 7.2 - 0.17 * Math.max(0, x - 0.5) ** 1.03 - 0.05 * Math.max(0, -6 - x) + (b1(x * 0.33 + 3, 7) - 0.5) * 0.6;
+/** 산호 띠: 파도가 하얗게 부서지는 자리. 이 너머는 깊은 바다 */
+export const reefAt = (x) => -10.75 + (b1(x * 0.2 + 11, 3) - 0.5) * 1.1;
+/** 작은 모래섬 [x, z, 반지름] */
+export const CAY = [9.7, -4.7, 1.25];
+/** 해변: 앞은 완만한 백사장, 왼쪽은 야자수 둑, 오른쪽과 뒤는 트인 바다. 왼쪽 뒤는 방갈로가 선 얕은 물, 가운데와 오른쪽은 깊고 푸르다 */
+function beachHeight(x, z) {
+  const wide = b1(x * 0.18 + 5, z * 0.24 + 2) - 0.5, mid = b1(x * 0.5 + 9, z * 0.75) - 0.5, fine = b1(x * 1.5, z * 2.1 + 4) - 0.5, wob = wide * 2.2 + mid * 1.1 + fine * 0.4;
+  const front = z - shoreAt(x), left = Math.min(-12.05 - x + wob * 0.45, z + 6.4 + wob * 0.4), cape = 1.75 - Math.hypot(x + 12.6, (z - 5.4) * 0.8) + wob * 0.1;
+  const cay = Math.max(CAY[2] - Math.hypot((x - CAY[0]) * 0.72, (z - CAY[1]) * 1.12), CAY[2] * 0.62 - Math.hypot((x - CAY[0] + 1.75) * 0.8, (z - CAY[1] - 0.75) * 1.25)) + wob * 0.3, d = Math.max(front, left, cape, cay);
+  if (d >= 0) return 0.03 + Math.min(d, 1.6) * 0.17 + Math.max(0, d - 1.6) * 0.07 + (b1(x * 0.7, z * 0.7 + 3) - 0.5) * 0.14 * K.smoothstep(0.3, 1.4, d);
+  let h = -0.03 + Math.max(d, -1.1) * 0.13 + Math.min(0, d + 1.1) * 0.3;                                // 물가는 아주 완만하고, 조금 나가면 깊어진다
+  const shoal = -0.26 - 0.4 * Math.max(0, Math.hypot((x + 8.4) * 0.5, (z + 7.0) * 0.85) - 1.9 + wob * 0.75), bar = -0.44 - 0.42 * Math.max(0, Math.abs(z - (-0.5 + 2.1 * Math.sin(x * 0.36 + 2.1)) + wob * 0.7) - 0.45 - wide) - 0.13 * Math.max(0, x - 0.5) - Math.max(0, mid) * 0.7;      // 방갈로가 선 얕은 물, 굽이진 모래톱
+  h = Math.max(h, shoal, bar, -1.3) + (mid * 0.3 + fine * 0.16) * K.smoothstep(0, -1.4, d);
+  const r = z - reefAt(x);
+  if (r < 1.6) h = r < -0.5 ? -1.3 : Math.max(h, -0.2 - Math.abs(r) * 0.62 + fine * 0.2 - 0.6 * K.smoothstep(0.6, 0.72, b1(x * 0.23 + 40, 9)));      // 산호 띠는 군데군데 끊겨 배가 드나든다
+  return Math.max(-1.3, h);
+}
+
 /** bed 얕은 곳부터 깊은 곳까지 바닥의 색 (art/bed-*.png 과 같은 색) */
 export const PLACES = {
   lake: { name: '호숫가', height: lakeHeight, water: { shallow: '#8fae93', deep: '#2f6a78', foam: '#e4efe6' },
     bed: [0xc2b483, 0xb5b081, 0xa7ac7f, 0x98a881, 0x87a384, 0x769e86, 0x679887, 0x589288, 0x4f8c88, 0x468687, 0x408085, 0x3a7b81, 0x36757e, 0x32707a, 0x2e6b76], weeds: 30, leaf: ['#d98f3a', '#c4632f', '#e0b04a', '#a8502e'] },
   valley: { name: '산골 계곡', height: valleyHeight, water: { shallow: '#a3cdb0', deep: '#1f7476', foam: '#f2fbf6' },
     bed: [0xb1b6a4, 0xa7b5a1, 0x9db39f, 0x92b49d, 0x87b79d, 0x79b59b, 0x65ae98, 0x4fa695, 0x439d91, 0x37948c, 0x2f8c88, 0x298582, 0x247d7d, 0x207678, 0x1c6e73], weeds: 7, leaf: ['#ffc6d8', '#f9a0be', '#ffe1ea', '#f48bae'] },
+  beach: { name: '야자수 해변', height: beachHeight, water: { shallow: '#c9f3e4', deep: '#1664ae', foam: '#ffffff' },
+    bed: [0xf0e2bd, 0xdfe6c4, 0xc4e8cc, 0xa3e6d2, 0x7fdfd2, 0x64d8d2, 0x4dcdd0, 0x3dc1cc, 0x32b4c7, 0x2aa8c1, 0x249cbb, 0x2092b4, 0x1d88ac, 0x1b7fa5, 0x19769d], weeds: 9, leaf: [], shine: 0.2 },
 };
 
 let now = 'lake';
@@ -99,5 +122,5 @@ export const setPlace = (id) => { now = PLACES[id] ? id : 'lake'; };
 export const place = () => now;
 export const look = () => PLACES[now];
 export const height = (x, z) => PLACES[now].height(x, z);
-/** 물 깊이 0(물가) ~ 1(가장 깊은 곳). 땅이거나 턱 너머면 0 */
-export const depthAt = (x, z) => (now === 'valley' && z > lipAt(x) - 0.1 ? 0 : clamp(-height(x, z) / 1.3, 0, 1));
+/** 물 깊이 0(물가) ~ 1(가장 깊은 곳). 땅이거나 턱 너머, 산호 띠 너머의 먼바다면 0 (그리로는 던지지도 헤엄치지도 않는다) */
+export const depthAt = (x, z) => ((now === 'valley' && z > lipAt(x) - 0.1) || (now === 'beach' && z < -10) ? 0 : clamp(-height(x, z) / 1.3, 0, 1));

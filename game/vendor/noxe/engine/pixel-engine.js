@@ -86,7 +86,7 @@ export class PixelEngine {
       uPalLab: { value: Array.from({ length: 48 }, () => new THREE.Vector3()) },
       uPalRgb: { value: Array.from({ length: 48 }, () => new THREE.Vector3()) },
       uPalSize: { value: 0 },
-      uMilky: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uMoonPos: { value: new THREE.Vector2(0.82, 0.8) }, uMoonPhase: { value: 0.5 }, uMoonLow: { value: 0 },
+      uMilky: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uMoonPos: { value: new THREE.Vector2(0.82, 0.8) }, uMoonPhase: { value: 0.5 }, uMoonLow: { value: 0 }, uSun: { value: 0 }, uSunPos: { value: new THREE.Vector2(0.4, 0.7) }, uSunLow: { value: 0 },
     });
     this.mUpscale = mk(UPSCALE_FRAG, { tPix: { value: null }, uPixel: { value: 4 }, uLow: v2() });
 
@@ -332,6 +332,9 @@ export class PixelEngine {
     if (p.moonPos) u.uMoonPos.value.copy(p.moonPos);
     u.uMoonPhase.value = p.moonPhase ?? 0.5;      // (added for cat-fishing)
     u.uMoonLow.value = p.moonLow ?? 0;
+    u.uSun.value = p.sun ?? 0;
+    if (p.sunPos) u.uSunPos.value.copy(p.sunPos);
+    u.uSunLow.value = p.sunLow ?? 0;
     this._pass(this.mComposite, this.rtPix);
 
     this.mUpscale.uniforms.tPix.value = this.rtPix.texture;

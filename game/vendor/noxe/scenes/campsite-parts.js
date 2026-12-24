@@ -751,6 +751,7 @@ export function lakeSparkle({ size = 16, y = 0.04 } = {}) {
       uniform float uStars;
       uniform float uAurora;
       uniform vec2 uMoonPos;
+      uniform vec3 uGlow;      // colour of the light path (added for cat-fishing)
       varying vec4 vClip;
       varying vec3 vW;
       // same hash and noise as the engine sky, so the reflected rays line up with the curtains above
@@ -771,7 +772,7 @@ export function lakeSparkle({ size = 16, y = 0.04 } = {}) {
         float sh = cHash(sc + 3.7);
         float star = step(0.9965, sh) * uStars * (0.45 + 0.55 * sin(uTime * (0.8 + fract(sh * 91.0) * 2.5) + sh * 50.0));
         float a = max(glit, star * 0.5);
-        vec3 c = glit > 0.0 ? vec3(0.8, 0.88, 1.0) * 2.6 : vec3(0.75, 0.82, 1.0) * 1.4;
+        vec3 c = glit > 0.0 ? uGlow * 2.6 : vec3(0.75, 0.82, 1.0) * 1.4;
         c *= a;
         if (uAurora > 0.01) {
           float rays = 0.45 + 0.55 * eN(vec2(s.x * 70.0 + uTime * 0.9, uTime * 0.2));
@@ -785,7 +786,7 @@ export function lakeSparkle({ size = 16, y = 0.04 } = {}) {
         gl_FragColor = vec4(c, 1.0);
         gNormal = vec4(0.0);
       }`,
-    uniforms: { uTime: shared.uTime, uMoon: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uMoonPos: { value: new THREE.Vector2(0.8, 0.8) } },
+    uniforms: { uTime: shared.uTime, uMoon: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uMoonPos: { value: new THREE.Vector2(0.8, 0.8) }, uGlow: { value: new THREE.Color(0.8, 0.88, 1.0) } },
     blending: THREE.AdditiveBlending,
   });
   const m = new THREE.Mesh(geo, mat);

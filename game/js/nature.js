@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const col = (h) => new THREE.Color(h);
 
 /** 삼각형을 모아 모양 하나로 만든다. 밝기는 모양이 아니라 따로 준 방향(n)으로 정해져 덩어리가 부드럽게 보인다. */
-function builder() {
+export function builder() {
   const P = [], N = [], C = [];
   const tri = (a, b, c, n, k) => { for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(k.r, k.g, k.b); } };
   return {
@@ -95,6 +95,26 @@ export function cherryTree(rand, { h = 2.2, wide = 1, tones, bits = 470, bark = 
     const n = q.clone().sub(heart).normalize().add(d).add(V(0, 0.45, 0)).normalize();
     b.leaf(q, 0.036 + rand() * 0.034, n, tone(0.24 + 0.3 * high(q.y) + 0.24 * d.y + rand() * 0.5).multiplyScalar(1.16), rand);
     i++;
+  }
+  return b.done();
+}
+
+/** 야자수: 휘어 오른 줄기 끝에서 깃털 같은 잎이 사방으로 늘어진다. lean 기운 정도, len 잎의 길이, nuts 열매 수 */
+export function palm(rand, { h = 3, lean = 0.8, fronds = 17, len = 1.3, nuts = 5, tone = ['#1f5a33', '#2f7a3d', '#4d9b45', '#7dbd4c', '#b4d75c'], bark = ['#8a7156', '#a48b6a'] } = {}) {
+  const b = builder(), T = tone.map(col), at = (k) => V(lean * k ** 1.75, h * (k - 0.07 * lean * k * k), 0), N = 14, top = at(1), turn = rand() * 6.283;
+  for (let i = 0; i < N; i++) { const k = i / N, r = 0.078 - 0.04 * k + Math.max(0, 0.035 * (1 - i / 2)); b.limb(at(k), at((i + 1) / N), r * 1.14, r * 0.88, bark[i & 1]); }
+  for (let i = 0; i < nuts; i++) { const a = turn + i * 1.4, p = top.clone().add(V(Math.cos(a) * 0.085, -0.09 - (i & 1) * 0.05, Math.sin(a) * 0.085)); for (let j = 0; j < 3; j++) b.leaf(p, 0.055, V(Math.cos(a), 0.4, Math.sin(a)).normalize(), col(['#8a5a30', '#6e4526', '#a8763e'][i % 3]), rand); }
+  for (let i = 0; i < fronds; i++) { // 0 위로 솟은 어린 잎 ~ 아래로 처진 묵은 잎
+    const k = i / (fronds - 1), a = turn + i * 2.4 + (rand() - 0.5) * 0.4, up = 1.2 - 1.45 * k + (rand() - 0.5) * 0.24, L = len * (0.86 + 0.28 * rand()) * (0.8 + 0.4 * Math.sin(Math.PI * (0.2 + 0.7 * k))), sag = 0.42 + 0.5 * k + 0.16 * rand(), M = 12;
+    const dir = V(Math.cos(a), 0, Math.sin(a)), side = V(-Math.sin(a), 0, Math.cos(a)), rib = (s) => top.clone().addScaledVector(dir, L * (s * Math.cos(up) + 0.12 * s * s)).add(V(0, L * (s * Math.sin(up) - sag * s * s), 0));
+    for (let j = 0; j < M; j++) {
+      const s0 = j / M, p0 = rib(s0), p1 = rib((j + 1) / M), w = L * 0.27 * Math.sin(Math.PI * Math.min(1, 0.13 + 0.8 * s0)) ** 0.75 + 0.03;
+      for (const sd of [-1, 1]) {
+        const mid = p0.clone().lerp(p1, 0.78), tip = p0.clone().lerp(p1, 0.5).addScaledVector(side, sd * w * (0.85 + 0.3 * rand())).addScaledVector(dir, w * 0.55).add(V(0, -w * (0.3 + 0.35 * k + 0.25 * rand()), 0)), n = V(0, 1, 0).addScaledVector(side, sd * 0.35).addScaledVector(dir, 0.3).normalize();
+        const g = Math.min(3.999, Math.max(0, (0.3 + 0.42 * (1 - k) + 0.3 * s0 + (sd > 0 ? 0.08 : -0.06) + (rand() - 0.5) * 0.22) * 4)), q = Math.floor(g), c = k > 0.93 ? col('#a98f4c') : T[q].clone().lerp(T[q + 1], g - q);
+        b.both(p0, mid, tip, n, c);
+      }
+    }
   }
   return b.done();
 }

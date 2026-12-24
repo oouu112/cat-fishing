@@ -15,6 +15,7 @@ import { createProps } from './props.js';
 import { createSights } from './sights.js';
 import * as lakeSide from './dress-lake.js';
 import * as valleySide from './dress-valley.js';
+import * as beachSide from './dress-beach.js';
 
 export const VIEW_W = 640, VIEW_H = 360;
 const PPU = 24;                                    // 3D 의 1 = 화면 24px (작을수록 넓게 보인다)
@@ -30,6 +31,7 @@ export const DOCK = { x: -9.3, z: 5.2, y: 0.34 };  // 낚시꾼이 앉은 나무
 const MOON = {
   lake: { x: [0.17, 0.85], y: [0.66, 0.93], clear: [0.77, 0.84] },
   valley: { x: [0.55, 0.92], y: [0.67, 0.895], clear: [0.76, 0.82] },                             // 후지산 어깨 너머에서 떠올라 오른쪽 구름바다로 진다
+  beach: { x: [0.2, 0.74], y: [0.6, 0.91], clear: [0.65, 0.72] },                                 // 수평선에서 떠올라 화산섬 뒤로 진다
 };
 const RISE = 18.8, MOONTIME = 10.8, NIGHTS = 8;                   // 뜨는 시각, 떠 있는 시간, 초승달에서 그믐달까지 걸리는 밤
 export const PAIL = { x: DOCK.x - 1.95, z: DOCK.z + 0.24 };       // 물고기를 담는 통
@@ -61,17 +63,17 @@ function seeThrough(material, pond) {
       float pdS = nxHash(vec3(pdCell, 3.1)), pdT = fract(uTime * 0.9 + pdS);
       float pdR = abs(length(fract(pdG) - 0.5 - (vec2(nxHash(vec3(pdCell, 5.0)), nxHash(vec3(pdCell, 8.0))) - 0.5) * 0.4) - pdT * 0.4);
       pdC += vec3(0.35, 0.42, 0.45) * (1.0 - smoothstep(0.0, 0.06, pdR)) * (1.0 - pdT) * step(pdS, uRain * 1.2) * uRain;
-      float pdEdge = smoothstep(0.05, 0.13, vNxDepth);
+      float pdEdge = smoothstep(0.05, 0.13, vNxDepth) * (1.0 - smoothstep(-11.6, -13.2, pdZ));      // 먼바다에는 물속 그림이 없다
       outgoingLight = mix(outgoingLight, pdC + totalEmissiveRadiance, pdEdge);
       diffuseColor.a = mix(diffuseColor.a, 1.0, pdEdge);
       vec4 nxRp = uMirrorMatrix`);
-    swap('outgoingLight = mix(outgoingLight, nxRefl, nxRk);', 'outgoingLight = mix(outgoingLight, nxRefl, nxRk * mix(0.05, 0.42, pdFar));');
+    swap('outgoingLight = mix(outgoingLight, nxRefl, nxRk);', 'outgoingLight = mix(outgoingLight, nxRefl, nxRk * mix(0.05, uPdShine, pdFar));');
   };
   material.customProgramCacheKey = () => 'nx-toon-pond';
 }
 
-const DRESS = { lake: lakeSide, valley: valleySide };
-const WHITE = new THREE.Color(1, 1, 1);
+const DRESS = { lake: lakeSide, valley: valleySide, beach: beachSide };
+const WHITE = new THREE.Color(1, 1, 1), MOONPATH = new THREE.Color(0.8, 0.88, 1.0), SUNPATH = new THREE.Color(1.0, 0.62, 0.3);
 
 export function createLake(canvas, pond, sound) {
   const engine = new PixelEngine(canvas);
@@ -86,6 +88,7 @@ export function createLake(canvas, pond, sound) {
   const env = new Environment();
   env.sky = { milky: 0.9, aurora: 0, moon: 0.95, moonPos: [0.7, 0.93] };
   env.windDir.set(Math.SQRT1_2, -Math.SQRT1_2);
+  Object.assign(env.post, { sun: 0, sunLow: 0, sunPos: new THREE.Vector2(0.36, 0.8) });       // 수평선으로 지는 해 (해변에서만)
 
   const fillNight = new THREE.Color('#8ea4e6'), fillDusk = new THREE.Color('#e0a59a'), warm = new THREE.Color('#ffc09a'), mistColor = new THREE.Color(), rl = new THREE.Color();
   const toLocal = (wx, wz) => [(wx - wz) * Math.SQRT1_2, (wx + wz) * Math.SQRT1_2];
@@ -95,6 +98,7 @@ export function createLake(canvas, pond, sound) {
 
   function build(id) {
     setPlace(id);
+    env.post.sun = 0;
     const L = look(), scene = new THREE.Scene(), root = new THREE.Group(), rand = K.rng(2026), lights = [];
     root.rotation.y = Math.PI / 4;      // 엔진의 기본 시점(45도)과 마주 보게 돌린다: 안에서는 +x 오른쪽, +z 앞
     scene.add(root);
@@ -308,6 +312,8 @@ export function createLake(canvas, pond, sound) {
       ku.uMoon.value = moon.shine * 0.55;
       ku.uStars.value = env.post.stars * 0.6;
       ku.uMoonPos.value.copy(env.post.moonPos);
+      ku.uGlow.value.copy(MOONPATH);
+      if (env.post.sun > 0.02) { ku.uMoon.value = env.post.sun * (0.5 + 0.7 * env.post.sunLow); ku.uMoonPos.value.copy(env.post.sunPos); ku.uGlow.value.copy(SUNPATH); }      // 지는 해가 바다에 긴 빛길을 낸다
       const dawn = K.smoothstep(4.6, 5.8, hr) * (1 - K.smoothstep(7.8, 9.4, hr));
       const amount = THREE.MathUtils.clamp(Math.max(W.fog * 1.1, dawn * 0.6) * (1 - W.rain * 0.7), 0, 1);
       mistColor.copy(env.post.fogColor).lerp(WHITE, 0.35).lerp(warm, dawn * 0.3 * env.daylight).multiplyScalar(0.45 + 0.75 * env.daylight);

@@ -508,7 +508,7 @@ function updateFish(dt) {
     if (best) { best.mode = 'curious'; best.chase = 0; G.suitor = best; G.wait = 0; }
   }
 }
-const CALM = { lake: 0.013, valley: 0.021 };      // 저절로 낚을 때 물고기가 찌를 알아보는 정도 (직접 낚을 때는 1)
+const CALM = { lake: 0.013, valley: 0.021, beach: 0.016 };      // 저절로 낚을 때 물고기가 찌를 알아보는 정도 (직접 낚을 때는 1)
 const JUMP = 1, HIGH = 40;   // 뛰어오르는 시간(초)과 높이(px)
 /** 폭포 아래에서 한 마리가 솟구쳐 턱을 넘어온다 */
 function climb(sp = null) {

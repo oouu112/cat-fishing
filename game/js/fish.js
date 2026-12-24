@@ -350,7 +350,7 @@ export function weightOf(sp, phase, weather) {
 }
 
 export function pickSpecies(phase, weather, place = 'lake') {
-  const list = SPECIES.filter((sp) => livesIn(sp, place)).map((sp) => [sp, weightOf(sp, phase, weather)]);
+  const list = SPECIES.filter((sp) => livesIn(sp, SPECIES.some((q) => livesIn(q, place)) ? place : 'lake')).map((sp) => [sp, weightOf(sp, phase, weather)]);
   let r = Math.random() * list.reduce((a, b) => a + b[1], 0);
   for (const [sp, wt] of list) if ((r -= wt) <= 0 && wt > 0) return sp;
   return list[0][0];
