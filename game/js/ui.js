@@ -39,6 +39,7 @@ const ART = {
   silver: ['.kk....k....kk.', 'kssk..ksk..kssk', 'kssk..ksk..kssk', '.ksskkssskkssk.', '.ksssssssssssk.', '.kswsssssssssk.', '.ksssssbsssssk.', '.ksbssbbbssbsk.', '.ksssssbsssssk.', '.kgggggggggggk.', '.kkkkkkkkkkkkk.'],
   mini: ['.k..k..k.', 'kykkykkyk', 'kyyyyyyyk', 'kymyryyyk', 'koooooook', '.kkkkkkk.'],
   lake: ['...........', '..v...vv...', '.vvv.vvvv..', 'vvvvvvvvvvv', 'bbbbbbbbbbb', 'bwwbbbbwwbb', 'bbbbbbbbbbb', 'bbbbwwwbbbb', 'bbbbbbbbbbb', '...........', '...........'],
+  beach: ['...........', '..vv..vv...', '.vvvvvvvv..', 'vv.vvcvv.v.', '.v..c..v...', '....c......', '...cc......', 'bbbccbbbbbb', 'bbmccmbbbwb', 'mmmmmmmmbbb', '...........'],
   valley: ['...........', 'vvvvwwwvvvv', 'ddddwbwdddd', 'dgddwwwddgd', 'ddddwbwdddd', 'ddgdwwwdddd', 'ddddwbwdgdd', '.bwwwwwwwb.', 'bbbbbbbbbbb', '..bbbbbbb..', '...........'],
   float: ['wwwwwwwww..', 'wggggggggw.', 'w.......w..', 'w.......w..', 'w...ooooooo', 'w...obbbbbo', 'w...obbbbbo', 'w...ovvvvvo', 'wwwwobbbbbo', '....ooooooo', '...........'],
   grow: ['...........', '.wwww.wwww.', '.w.......w.', '.w.......w.', '.w.......w.', '...........', '.w.......w.', '.w.......w.', '.w.......w.', '.wwww.wwww.', '...........'],
@@ -201,8 +202,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     } else page.append(el('p', 'count', secret ? '정체를 알 수 없어요' : '아직 못 만났어요'));
     if (!secret) {
       const when = el('div', 'when'), add = (k, label, cls = '') => { const i = icon(k); i.title = label; if (cls) i.className = cls; when.append(i); };
-      if (livesIn(sp, 'lake')) add('lake', '호숫가', 'spot');
-      if (livesIn(sp, 'valley')) add('valley', '산골 계곡', 'spot');
+      for (const p in PLACES) if (livesIn(sp, p)) add(p, PLACES[p].name, 'spot');
       PHASES.forEach(([k, label], n) => add(k, label, (sp.when[k] < 0.5 ? 'off' : '') + (n ? '' : ' gap')));
       SKIES.filter(([k]) => (sp.sky?.[k] ?? 1) > 1.5).forEach(([k, label], n) => add(k, label, n ? '' : 'gap'));
       const deep = el('div', 'deep'), mark = el('i');
@@ -231,7 +231,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     const pic = el('div', 'pic note' + (rec ? '' : ' blank'), url ? snapshot(url, 216, 118) : el('b', '', rec ? s.name : '?'));
     const page = el('div', 'page', pic, el('h2', '', rec ? s.name : '???'));
     if (rec) page.append(el('p', 'count', `${day.getMonth() + 1}월 ${day.getDate()}일, ${PLACES[rec.p]?.name || '호숫가'}의 ${PHASE_NAME[rec.h] || '낮'}`), el('p', 'count', `${rec.n}번 봤어요`), ...(s.by ? [Object.assign(el('a', 'by', s.by[0]), { href: s.by[1], target: '_blank', rel: 'noopener' })] : []));      // 녹음을 빌려 쓴 소리는 녹음한 사람을 밝힌다
-    else page.append(el('p', 'count', s.hint), el('p', 'count', s.at.length > 1 ? '호숫가와 산골 계곡' : PLACES[s.at[0]].name));
+    else page.append(el('p', 'count', s.hint), el('p', 'count', s.at.length === Object.keys(PLACES).length ? '어디서나' : s.at.map((p) => PLACES[p].name).join(', ')));
     const grid = el('div', 'grid scroll');
     for (const q of SIGHTS) {
       const got = save.sights[q.id], shot = got && photoOf(q.id), b = button((got ? 'shot' : 'none') + (q.id === s.id ? ' sel' : ''), () => { seenSel = q.id; drawBook(); }, shot ? snapshot(shot, 66, 50, true) : el('b', '', got ? q.name : '?'));
@@ -278,10 +278,10 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
     refill(panels.book, page, el('div', 'side', bookTabs(), grid), closer('도감'));
   }
 
-  // ---------------------------------------------------------------- 장소 고르기: 호수, 계곡, 그리고 내 물고기 집
+  // ---------------------------------------------------------------- 장소 고르기: 낚시터들, 그리고 내 물고기 집
   function drawTrip() {
     const grid = el('div', 'grid scroll'), here = save.view || save.place;
-    for (const [id, name] of [['lake', PLACES.lake.name], ['valley', PLACES.valley.name], ...Object.entries(HOMES).map(([k, h]) => [k, h.name])]) {
+    for (const [id, name] of [...Object.entries(PLACES), ...Object.entries(HOMES)].map(([k, v]) => [k, v.name])) {
       if (id !== 'lake' && !save.own[id]) continue;
       const b = button(id === here ? 'sel' : '', () => { ui.open(null); onTrip(id); }, el('div', 'box', sized(photoCrop(id, 126, 88), 126, 88)), el('p', '', name));
       b.setAttribute('aria-current', id === here);
@@ -331,22 +331,23 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   function drawShop() {
     const it = itemById[pick[tab]], have = owned(save, it), stop = blocked(save, it), used = inUse(save, it);
     const act = button('act' + (have ? (used ? ' off' : '') : stop ? ' off' : ' buy'), () => {
-      if (!have) { if (!buy(save, it)) return sound.no(); sound.coin(true); onChange(it); if (it.id === 'valley' || HOMES[it.id]) { drawShop(); return; } }
+      if (!have) { if (!buy(save, it)) return sound.no(); sound.coin(true); onChange(it); if (PLACES[it.id] || HOMES[it.id]) { drawShop(); return; } }
       else if (HOMES[it.id]) { save.home = it.id; return ui.open('home'); }
-      else if (it.id === 'valley') { ui.open(null); return onTrip(save.place === 'valley' && !save.view ? 'lake' : 'valley'); }
+      else if (PLACES[it.id]) { ui.open(null); return onTrip(save.place === it.id && !save.view ? 'lake' : it.id); }
       else if (used && it.tab !== 'prop' && it.id !== 'scarf') return;
       else { toggle(save, it); sound.tick(); onChange(it); }
       drawShop();
     });
-    if (!have) act.append(money(it.price), '사기');
-    else act.append(HOMES[it.id] ? '보러 가기' : it.id === 'valley' ? (save.place === 'valley' && !save.view ? '호숫가로 돌아가기' : '떠나기') : it.tab === 'prop' || it.id === 'scarf' ? (used ? '치우기' : it.tab === 'prop' ? '놓기' : '두르기') : used ? '쓰는 중' : it.tab === 'cat' ? '데려오기' : '쓰기');
-    const why = have || !stop ? it.note : stop === 'need' ? `${itemById[it.need].name}이 먼저 있어야 해요` : `코인이 ${it.price - save.coins}개 모자라요`;
+    if (!have && it.gift) act.append('아직 없어요');
+    else if (!have) act.append(money(it.price), '사기');
+    else act.append(HOMES[it.id] ? '보러 가기' : PLACES[it.id] ? (save.place === it.id && !save.view ? '호숫가로 돌아가기' : '떠나기') : it.tab === 'prop' || it.id === 'scarf' ? (used ? '치우기' : it.tab === 'prop' ? '놓기' : '두르기') : used ? '쓰는 중' : it.tab === 'cat' ? '데려오기' : '쓰기');
+    const why = have || !stop ? it.note : stop === 'gift' ? it.gift : stop === 'need' ? `${itemById[it.need].name}이 먼저 있어야 해요` : `코인이 ${it.price - save.coins}개 모자라요`;
     const page = el('div', 'page', el('div', it.tab === 'go' || it.tab === 'cat' ? 'pic photo' : 'pic', sized(itemPicture(it, true, save.use.cat), 216, 118)), el('h2', '', it.name), el('p', 'count', why), act);
     const tabs = el('div', 'tabs');
     for (const [k, label] of TABS) tabs.append(button(k === tab ? 'on' : '', () => { tab = k; drawShop(); }, label));
     const grid = el('div', 'grid scroll');
     for (const q of ITEMS.filter((i) => i.tab === tab)) {
-      const got = owned(save, q), b = button((q.id === it.id ? 'sel' : '') + (got ? ' got' : ''), () => { pick[tab] = q.id; drawShop(); }, el('div', 'box', sized(itemPicture(q, false, save.use.cat), q.tab === 'cat' ? 46 : 64, 52)), el('p', '', got ? (inUse(save, q) ? (tab === 'prop' ? '놓았어요' : '쓰는 중') : '있어요') : money(q.price)));
+      const got = owned(save, q), b = button((q.id === it.id ? 'sel' : '') + (got ? ' got' : ''), () => { pick[tab] = q.id; drawShop(); }, el('div', 'box', sized(itemPicture(q, false, save.use.cat), q.tab === 'cat' ? 46 : 64, 52)), el('p', '', got ? (inUse(save, q) ? (tab === 'prop' ? '놓았어요' : '쓰는 중') : '있어요') : q.gift ? '???' : money(q.price)));
       b.setAttribute('aria-label', q.name);
       grid.append(b);
     }
@@ -536,7 +537,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       bHome.hidden = !save.own.bowl;
       const eggs = ripe(save.koi);
       if (eggs !== eggsShown) { eggsShown = eggs; bHome.querySelector('.dot')?.remove(); if (eggs) bHome.append(el('span', 'dot', String(eggs))); }
-      bTrip.hidden = !save.own.valley && !save.own.bowl;
+      bTrip.hidden = !save.own.bowl && !Object.keys(PLACES).some((p) => save.own[p]);
       bSky.hidden = bAuto.hidden = inside;
       if (String(save.coins).length + (save.basket.length ? 9 + String(save.basket.length).length : 0) !== wide) { wide = String(save.coins).length + (save.basket.length ? 9 + String(save.basket.length).length : 0); requestAnimationFrame(onWidth); }      // 숫자가 길어지면 윗줄의 크기를 다시 맞춘다
       if (save.basket.length !== pailShown) { pailShown = save.basket.length; pail.hidden = !pailShown; pail.replaceChildren(icon('basket'), String(pailShown)); pail.setAttribute('aria-label', `바구니에 ${pailShown}마리`); }

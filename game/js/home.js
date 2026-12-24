@@ -29,7 +29,8 @@ export const fitsHome = (kind, sp) => kind !== 'yard' && sp.size[1] <= HOMES[kin
 /** 마당 연못에서의 몸길이(px): 다 자라도 작고 앙증맞게, 갓 깬 새끼는 그 반쯤으로 */
 const yardLength = (cm) => 6 + 17 * (1 - Math.exp(-cm / 36));
 const LOOK = { dawn: 'dusk', day: 'day', dusk: 'dusk', night: 'night' };
-const HIGH = new Set('songsari gangjunchi binge euneo whitecloud guppy zebradanio swordtail'.split(' '));
+const HIGH = new Set('songsari gangjunchi binge euneo whitecloud guppy zebradanio swordtail flyingfish damsel mahi sailfish'.split(' '));
+const LONG = new Set('jangeo imugi galchi gomchi'.split(' ')), STIFF = new Set('boxfish porcupine sunfish manta bluespot'.split(' ')), UPRIGHT = new Set('seahorse seadragon'.split(' '));      // 온몸으로 굽이치는 것, 몸이 뻣뻣한 것, 서서 헤엄치는 것
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
 const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
@@ -56,7 +57,7 @@ function strokes({ id, sp, art }, strong = 1, tilt = 0) {
   if (art && !SPRITE[id]) { const old = Object.keys(SPRITE).filter((k) => k.includes('koi:')); if (old.length > 40) delete SPRITE[old[0]]; }      // 떠난 비단잉어의 그림은 버린다
   const s = (SPRITE[id] ||= { im: art ? koiSide(sp.genes, art) : png(TANK[id][2]), sets: [] });
   if (!art && !ready(s.im)) return null;
-  const [w, h] = art ? KOI[art] : TANK[id], amp = Math.max(1, w * 0.045) * (strong ? 1 : 0.45), long = id === 'jangeo' || id === 'imugi', lean = tilt * 0.085, room = 4 + Math.ceil((w / 2) * Math.abs(lean));
+  const [w, h] = art ? KOI[art] : TANK[id], amp = Math.max(1, w * 0.045) * (strong ? 1 : 0.45) * (UPRIGHT.has(id) ? 0 : STIFF.has(id) ? 0.4 : 1), long = LONG.has(id), lean = UPRIGHT.has(id) ? 0 : tilt * 0.085, room = 4 + Math.ceil((w / 2) * Math.abs(lean));
   return (s.sets[key] = Array.from({ length: 8 }, (_, i) => {
     const [c, g] = sheet(w, h + room * 2);
     for (let x = 0; x < w; x++) { const k = 1 - x / w; g.drawImage(s.im, x, 0, 1, h, x, room + Math.round(Math.sin((i / 8) * TAU - k * (long ? 6 : 3.2)) * amp * (long ? 0.4 + k * 0.7 : k * k * 1.4) + (w / 2 - x) * lean), 1, h); }

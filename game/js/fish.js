@@ -9,7 +9,8 @@
 // power   당기는 힘 (0.5 약함 ~ 1.6 아주 셈)
 // star    드문 정도 1~4
 // hidden  히든 물고기: 처음 잡기 전에는 그림자만 보인다
-// leap    폭포를 거슬러 뛰어오르는 물고기
+// leap    물 위로 자주 뛰어오르는 물고기 (계곡에서는 폭포도 거슬러 오른다)
+// shape   wide 위에서 본 몸의 굵기(배), wing 1 날치의 날개 2 줄무늬 부채, bill 1 뾰족한 부리 2 망치 머리, spike 가시, form 따로 그리는 모습 (ray 가오리, manta, flat 넙치, mola 개복치, horse 해마, dragon 해룡)
 // glow    은은하게 빛나는 색
 
 export const SPECIES = [
@@ -19,6 +20,8 @@ export const SPECIES = [
     shape: { h: 0.2, front: 0.75, tail: 'fork', scale: 0.028, top: [.012,.034,.058,.08,.09,.082,.062,.042,.036], bot: [.01,.028,.052,.075,.085,.078,.055,.038,.034], fins: [[-1,.46,.6,.1,.08,.03,.06],[1,.62,.86,.1,.08,.035,.05],[1,.44,.53,.06,.05,.02,.05]] }, col: { back: '#5b7f86', side: '#b9d3cf', belly: '#eef4ea', fin: '#e6a27a', mark: '#6fb7b0' }, mark: 'bars' },
   { id: 'chambung', name: '참붕어', size: [5, 11], px: 15, depth: [0.1, 0.45], when: { dawn: 2, day: 3, dusk: 2, night: 0.6 }, power: 0.4, star: 1,
     shape: { h: .22, tail: 'fork', scale: .025, top: [.01,.043,.071,.094,.1,.088,.065,.049,.046], bot: [.012,.046,.071,.091,.095,.084,.063,.046,.042], fins: [[-1,.46,.58,.099,.091,.041,.049],[1,.69,.79,.063,.057,.029,.036],[1,.46,.55,.056,.037,.009,.05]] }, col: { back: '#676b52', side: '#b9b99a', belly: '#f0ecda', fin: '#c9c6a6', mark: '#2c3236' }, mark: 'line' },
+  { id: 'goldfish', name: '금붕어', size: [4, 16], px: 16, depth: [0.06, 0.45], when: { dawn: 1, day: 2.2, dusk: 1, night: 0.2 }, power: 0.4, star: 2,
+    shape: { wide: 1.35, h: .47, tail: 'veil', scale: .032, top: [.01,.069,.135,.198,.21,.178,.115,.07,.059], bot: [.016,.069,.134,.197,.218,.187,.12,.069,.056], fins: [[-1,.33,.8,.171,.131,.029,.064],[1,.7,.83,.1,.123,.043,.076],[1,.36,.45,.129,.093,.023,.05]] }, col: { back: '#e84a14', side: '#ff7a28', belly: '#ffc890', fin: '#ffa060', mark: '#fffaf0' }, mark: 'koi' },
   { id: 'gaksi', name: '각시붕어', size: [3, 6.5], px: 13, depth: [0.08, 0.4], when: { dawn: 1.4, day: 3, dusk: 1, night: 0 }, power: 0.35, star: 2,
     shape: { h: .35, tail: 'fork', scale: .028, top: [.011,.062,.11,.156,.171,.151,.106,.066,.058], bot: [.016,.054,.094,.134,.15,.133,.092,.056,.05], fins: [[-1,.46,.76,.081,.085,.043,.042],[1,.57,.81,.071,.076,.033,.04],[1,.42,.51,.056,.038,.01,.05]] }, col: { back: '#7c8d88', side: '#d9cfd0', belly: '#f9dcd2', fin: '#f0a850', mark: '#1d86c4' }, mark: 'tail' },
   { id: 'napjaru', name: '납자루', size: [5, 11], px: 15, depth: [0.12, 0.45], when: { dawn: 1.4, day: 2.6, dusk: 1.2, night: 0.1 }, power: 0.4, star: 2,
@@ -143,16 +146,78 @@ export const SPECIES = [
     shape: { h: .24, tail: 'fork', scale: .048, top: [.01,.049,.08,.108,.124,.114,.086,.06,.054], bot: [.018,.043,.065,.085,.097,.093,.069,.049,.049], fins: [[-1,.42,.57,.106,.062,.039,.049],[1,.74,.83,.081,.064,.031,.045],[1,.46,.55,.076,.05,.013,.05]] }, col: { back: '#5f5426', side: '#d89c30', belly: '#fbe08a', fin: '#f0843a' }, mark: 'scales' },
   { id: 'taimen', name: '타이멘', at: ['valley'], size: [60, 155], px: 58, depth: [0.55, 1], when: { dawn: 0.8, day: 0.15, dusk: 0.9, night: 0.8 }, sky: { snow: 1.8 }, power: 1.55, star: 3,
     shape: { h: .18, adipose: 1, mouth: 2, tail: 'soft', scale: .006, top: [.01,.039,.062,.078,.082,.073,.059,.046,.046], bot: [.019,.042,.062,.08,.083,.074,.056,.043,.043], fins: [[-1,.46,.6,.079,.074,.036,.049],[1,.7,.81,.07,.057,.027,.039],[1,.53,.62,.059,.039,.01,.05]] }, col: { back: '#454c4e', side: '#9c9c9a', belly: '#ece4de', fin: '#a89a96', tail: '#cc4236' }, mark: 'speck' },
+  { id: 'damsel', name: '파랑돔', at: ['beach'], size: [3, 8], px: 12, depth: [0.04, 0.45], when: { dawn: 1.6, day: 3.4, dusk: 1.4, night: 0.1 }, power: 0.35, star: 1,
+    shape: { h: .38, tail: 'fork', scale: .013, top: [.01,.083,.137,.176,.181,.154,.11,.069,.059], bot: [.01,.072,.119,.152,.157,.137,.101,.066,.056], fins: [[-1,.26,.88,.061,.082,.05,.047,1],[1,.6,.88,.059,.088,.043,.05],[1,.34,.43,.112,.086,.028,.05]] }, col: { back: '#1a48bc', side: '#2f7cff', belly: '#8fd4ff', fin: '#3a80f4', mark: '#9fe4ff', tail: '#ffd63c' }, mark: 'speck' },
+  { id: 'clownfish', name: '흰동가리', at: ['beach'], size: [4, 11], px: 13, depth: [0.04, 0.4], when: { dawn: 1.4, day: 3, dusk: 1.2, night: 0.1 }, power: 0.35, star: 1,
+    shape: { wide: 1.15, h: .35, tail: 'round', scale: .013, top: [.01,.078,.127,.161,.163,.14,.104,.075,.069], bot: [.01,.067,.11,.143,.149,.131,.099,.07,.064], fins: [[-1,.27,.86,.067,.051,.043,.042],[1,.6,.86,.061,.089,.036,.044],[1,.33,.42,.112,.086,.028,.05],[1,.29,.38,.035,.035,.082,.05]] }, col: { back: '#e86410', side: '#ff8a22', belly: '#ffb46a', fin: '#ff9a3c', mark: '#fdfaf2' }, mark: 'clown' },
+  { id: 'mandarin', name: '만다린피시', at: ['beach'], size: [3, 8], px: 13, depth: [0.15, 0.6], when: { dawn: 0.3, day: 0.1, dusk: 1.6, night: 0.5 }, power: 0.35, star: 3,
+    shape: { wide: 1.2, h: .22, tail: 'veil', scale: 0, top: [.011,.062,.099,.109,.098,.08,.064,.053,.051], bot: [.01,.046,.073,.088,.087,.074,.059,.049,.046], fins: [[-1,.28,.41,.168,.121,.029,.039],[-1,.47,.84,.101,.107,.05,.045],[1,.54,.84,.066,.087,.036,.043]] }, col: { back: '#1658a4', side: '#1a90d0', belly: '#4fd0c0', fin: '#2f9ae8', mark: '#ff8a1e', tail: '#ff9a2a' }, mark: 'maze' },
+  { id: 'cardinal', name: '줄도화돔', at: ['beach'], size: [5, 12], px: 14, depth: [0.1, 0.6], when: { dawn: 1, day: 0.3, dusk: 1.8, night: 4 }, power: 0.4, star: 1,
+    shape: { h: .28, tail: 'fork', scale: .013, top: [.01,.058,.098,.126,.124,.098,.067,.049,.046], bot: [.018,.066,.099,.122,.123,.1,.069,.049,.045], fins: [[-1,.32,.46,.086,.079,.021,.03,1],[-1,.54,.7,.102,.079,.029,.055],[1,.56,.72,.09,.071,.026,.055],[1,.3,.39,.099,.076,.025,.05],[1,.3,.39,.017,.034,.068,.05]] }, col: { back: '#c87868', side: '#f4b4a4', belly: '#fff4f0', fin: '#ffd0c0', mark: '#4a2a34' }, mark: 'line' },
+  { id: 'seahorse', name: '해마', at: ['beach'], size: [6, 17], px: 14, depth: [0.05, 0.45], when: { dawn: 0.7, day: 0.8, dusk: 0.5, night: 0.3 }, power: 0.3, star: 3,
+    shape: { form: 'horse', h: .3, tail: 'none', scale: 0, top: [.02,.05,.09,.12,.12,.09,.05,.03,.02], bot: [.02,.05,.09,.12,.12,.09,.05,.03,.02], fins: [] }, col: { back: '#c07a14', side: '#ffcc44', belly: '#fff0a8', fin: '#ffe88a', mark: '#b86410' }, mark: 'none' },
+  { id: 'butterflyfish', name: '나비고기', at: ['beach'], size: [8, 20], px: 17, depth: [0.08, 0.5], when: { dawn: 1.6, day: 3, dusk: 1.4, night: 0.1 }, power: 0.5, star: 1,
+    shape: { h: .56, tail: 'soft', scale: .014, top: [.01,.042,.153,.245,.275,.253,.182,.09,.053], bot: [.01,.037,.119,.201,.233,.219,.159,.082,.05], fins: [[-1,.27,.93,.071,.086,.05,.044,1],[1,.56,.93,.066,.114,.043,.046],[1,.34,.43,.126,.096,.032,.05],[1,.3,.39,.017,.034,.068,.05]] }, col: { back: '#d89218', side: '#fcc42a', belly: '#ffe88a', fin: '#ffcb2a', mark: '#17120e', tail: '#ffd84a' }, mark: 'mask' },
+  { id: 'yellowtang', name: '옐로탱', at: ['beach'], size: [9, 20], px: 18, depth: [0.08, 0.5], when: { dawn: 1.4, day: 2.6, dusk: 1.2, night: 0.1 }, power: 0.5, star: 1,
+    shape: { h: .51, tail: 'soft', scale: 0, top: [.01,.047,.156,.229,.247,.219,.149,.07,.043], bot: [.011,.044,.124,.191,.214,.195,.137,.066,.04], fins: [[-1,.24,.91,.1,.147,.043,.043],[1,.44,.91,.081,.129,.036,.044],[1,.32,.41,.112,.086,.028,.05],[1,.3,.39,.039,.013,.062,.05]] }, col: { back: '#dca60c', side: '#ffd91c', belly: '#fff29a', fin: '#ffde26', mark: '#fff6b0' }, mark: 'none' },
+  { id: 'moorish', name: '깃대돔', at: ['beach'], size: [9, 23], px: 19, depth: [0.15, 0.6], when: { dawn: 1, day: 1.8, dusk: 1, night: 0.1 }, power: 0.5, star: 2,
+    shape: { h: .59, tail: 'soft', scale: 0, top: [.01,.029,.148,.26,.286,.255,.172,.079,.048], bot: [.01,.032,.13,.224,.251,.225,.154,.073,.043], fins: [[-1,.24,.9,.267,.122,.036,.181],[1,.42,.9,.152,.132,.036,.046],[1,.3,.39,.112,.086,.028,.05],[1,.3,.39,.017,.034,.068,.05]] }, col: { back: '#e8d890', side: '#fff0b8', belly: '#fffdf0', fin: '#f4e8c8', mark: '#15120f', tail: '#2a241c' }, mark: 'moor' },
+  { id: 'boxfish', name: '노랑거북복', at: ['beach'], size: [5, 24], px: 20, depth: [0.08, 0.5], when: { dawn: 0.9, day: 1.8, dusk: 0.9, night: 0.2 }, power: 0.45, star: 2,
+    shape: { wide: 1.7, h: .44, tail: 'round', scale: 0, top: [.016,.089,.171,.204,.206,.202,.184,.095,.048], bot: [.016,.108,.173,.192,.194,.191,.173,.088,.043], fins: [[-1,.73,.82,.089,.102,.043,.062],[1,.73,.82,.079,.09,.036,.062]] }, col: { back: '#dc9a10', side: '#ffd024', belly: '#ffe88a', fin: '#ffd84a', mark: '#241a08' }, mark: 'dots' },
+  { id: 'bluetang', name: '블루탱', at: ['beach'], size: [12, 31], px: 21, depth: [0.15, 0.6], when: { dawn: 1.4, day: 2.4, dusk: 1.2, night: 0.1 }, power: 0.6, star: 2,
+    shape: { h: .38, tail: 'soft', scale: 0, top: [.01,.078,.141,.178,.181,.156,.107,.057,.04], bot: [.01,.074,.126,.16,.166,.144,.099,.053,.037], fins: [[-1,.2,.93,.061,.072,.029,.036],[1,.4,.93,.057,.068,.029,.033],[1,.3,.39,.099,.076,.025,.05]] }, col: { back: '#163fae', side: '#2468f4', belly: '#6fb4ff', fin: '#2464e8', mark: '#0b1030', tail: '#ffd21e' }, mark: 'cape' },
+  { id: 'flyingfish', name: '날치', at: ['beach'], size: [16, 34], px: 24, depth: [0.2, 0.9], when: { dawn: 3, day: 1.6, dusk: 2.6, night: 0.8 }, leap: true, power: 0.7, star: 1,
+    shape: { wing: 1, h: .14, tail: 'veil', scale: .016, top: [.01,.034,.048,.057,.058,.054,.043,.031,.027], bot: [.01,.035,.055,.066,.067,.059,.045,.031,.026], fins: [[-1,.7,.86,.054,.046,.021,.043],[1,.72,.86,.043,.036,.017,.04],[1,.6,.69,.082,.067,.017,.05]] }, col: { back: '#1f4c98', side: '#6fa8e4', belly: '#ffffff', fin: '#9fccf8', mark: '#2f62b4' }, mark: 'none' },
+  { id: 'porcupine', name: '가시복', at: ['beach'], size: [12, 48], px: 27, depth: [0.15, 0.7], when: { dawn: 0.8, day: 0.3, dusk: 1.4, night: 2 }, power: 0.7, star: 2,
+    shape: { wide: 2.1, spike: 1, h: .58, tail: 'round', scale: 0, top: [.014,.097,.169,.223,.237,.213,.147,.066,.04], bot: [.019,.121,.217,.279,.29,.256,.172,.072,.037], fins: [[-1,.8,.89,.082,.095,.036,.061],[1,.8,.89,.071,.083,.029,.061],[1,.33,.42,.032,.027,.067,.05]] }, col: { back: '#a07c44', side: '#e0c084', belly: '#fffdf4', fin: '#f0dca8', mark: '#5a4028' }, mark: 'blotch' },
+  { id: 'lionfish', name: '쏠배감펭', at: ['beach'], size: [12, 37], px: 27, depth: [0.25, 0.8], when: { dawn: 0.6, day: 0.2, dusk: 1.6, night: 1.8 }, power: 0.7, star: 3,
+    shape: { wing: 2, h: .28, tail: 'veil', scale: 0, top: [.01,.056,.108,.129,.125,.104,.075,.052,.045], bot: [.022,.074,.112,.129,.123,.1,.07,.047,.04], fins: [[-1,.2,.62,.286,.289,.143,.046,1],[-1,.64,.83,.111,.13,.05,.062],[1,.66,.82,.093,.114,.043,.062]] }, col: { back: '#c88a70', side: '#f8dcc4', belly: '#fff8ee', fin: '#f4d8c4', mark: '#8f2a1a' }, mark: 'rungs' },
+  { id: 'emperor', name: '황제엔젤', at: ['beach'], size: [14, 38], px: 28, depth: [0.25, 0.8], when: { dawn: 0.7, day: 1.4, dusk: 0.8, night: 0.1 }, power: 0.8, star: 3,
+    shape: { h: .51, tail: 'round', scale: .011, top: [.01,.085,.168,.226,.24,.217,.156,.089,.066], bot: [.014,.085,.158,.212,.226,.205,.148,.083,.061], fins: [[-1,.25,.92,.052,.079,.043,.047],[1,.52,.92,.062,.106,.036,.044]] }, col: { back: '#1f3a88', side: '#2a56c0', belly: '#4f8ae8', fin: '#3a70d8', mark: '#ffd42e', tail: '#ffc42a' }, mark: 'stripes' },
+  { id: 'godeungeo', name: '고등어', at: ['beach'], size: [18, 48], px: 28, depth: [0.35, 1], when: { dawn: 3.4, day: 2.4, dusk: 3, night: 1.4 }, sky: { cloudy: 1.5 }, power: 0.8, star: 1,
+    shape: { h: .19, adipose: 1, tail: 'fork', scale: 0, top: [.01,.037,.061,.08,.084,.071,.045,.021,.018], bot: [.01,.04,.064,.083,.088,.075,.047,.021,.016], fins: [[-1,.31,.47,.077,.05,.013,.022,1],[-1,.6,.7,.04,.03,.011,.024],[1,.62,.72,.037,.029,.01,.024],[1,.75,.77,.017,.015,.005,.016],[1,.79,.81,.017,.015,.005,.016],[1,.83,.85,.017,.015,.005,.016],[1,.87,.89,.017,.015,.005,.016],[1,.91,.93,.017,.015,.005,.016],[1,.32,.41,.056,.043,.014,.05]] }, col: { back: '#145a58', side: '#3f9a90', belly: '#f4faf8', fin: '#6f9a94', mark: '#0c2030' }, mark: 'tiger' },
+  { id: 'trigger', name: '파랑쥐치', at: ['beach'], size: [16, 48], px: 29, depth: [0.3, 0.85], when: { dawn: 0.9, day: 1.5, dusk: 0.9, night: 0.1 }, power: 0.95, star: 3,
+    shape: { wide: 1.1, h: .44, tail: 'round', scale: .01, top: [.01,.059,.122,.18,.198,.17,.112,.061,.046], bot: [.013,.07,.132,.187,.204,.174,.113,.06,.043], fins: [[-1,.33,.45,.105,.064,.014,.027,1],[-1,.55,.86,.086,.077,.029,.044],[1,.58,.86,.079,.073,.026,.044]] }, col: { back: '#161a38', side: '#1f2f6a', belly: '#2a3a7a', fin: '#e8f0ff', mark: '#ffffff', tail: '#ffe9a0' }, mark: 'dots' },
+  { id: 'parrot', name: '파랑비늘돔', at: ['beach'], size: [22, 78], px: 37, depth: [0.15, 0.65], when: { dawn: 1.2, day: 2.2, dusk: 1.2, night: 0.1 }, power: 1.05, star: 2,
+    shape: { h: .34, tail: 'soft', scale: .031, top: [.027,.085,.131,.16,.162,.144,.106,.074,.067], bot: [.024,.08,.117,.143,.146,.13,.096,.067,.061], fins: [[-1,.24,.9,.057,.061,.029,.03],[1,.52,.9,.05,.056,.024,.03],[1,.31,.4,.099,.076,.025,.05],[1,.3,.39,.03,.018,.06,.05]] }, col: { back: '#1c92a8', side: '#34ccc4', belly: '#a8f0d0', fin: '#38c8c0', mark: '#ff8aa0' }, mark: 'scales' },
+  { id: 'doldom', name: '돌돔', at: ['beach'], size: [20, 78], px: 37, depth: [0.35, 0.9], when: { dawn: 1.6, day: 1, dusk: 1.6, night: 0.4 }, sky: { cloudy: 1.5 }, power: 1.3, star: 2,
+    shape: { h: .4, tail: 'soft', scale: .011, top: [.011,.075,.14,.185,.19,.162,.112,.067,.058], bot: [.016,.067,.121,.161,.169,.147,.102,.062,.053], fins: [[-1,.26,.62,.071,.083,.036,.032,1],[-1,.62,.88,.071,.074,.029,.041],[1,.62,.86,.066,.071,.026,.041],[1,.33,.42,.116,.088,.029,.05],[1,.3,.39,.015,.03,.059,.05]] }, col: { back: '#9aa6ae', side: '#dbe2e6', belly: '#fbfcfc', fin: '#8a9096', mark: '#17171c' }, mark: 'rungs' },
+  { id: 'gwangeo', name: '광어', at: ['beach'], size: [25, 95], px: 38, depth: [0.25, 0.9], when: { dawn: 1.2, day: 0.7, dusk: 1.4, night: 1.4 }, power: 1.05, star: 1,
+    shape: { form: 'flat', h: .43, tail: 'round', scale: 0, top: [.01,.07,.125,.174,.195,.179,.128,.066,.045], bot: [.021,.075,.126,.173,.194,.177,.126,.065,.043], fins: [[-1,.07,.93,.05,.073,.019,.026],[1,.24,.93,.052,.068,.017,.025]] }, col: { back: '#7f5e30', side: '#a07c44', belly: '#d8bc84', fin: '#b08c54', mark: '#4a3820' }, mark: 'none' },
+  { id: 'bluespot', name: '푸른점가오리', at: ['beach'], size: [25, 75], px: 38, depth: [0.12, 0.6], when: { dawn: 1, day: 0.8, dusk: 1.2, night: 1 }, power: 1.1, star: 2,
+    shape: { form: 'ray', h: .3, tail: 'none', scale: 0, top: [.02,.10,.16,.18,.16,.10,.04,.02,.014], bot: [.02,.05,.08,.09,.08,.05,.025,.016,.012], fins: [] }, col: { back: '#cc9a4c', side: '#d8a85a', belly: '#f0d494', fin: '#dcb46a', mark: '#2f9cff' }, mark: 'none' },
+  { id: 'chamdom', name: '참돔', at: ['beach'], size: [22, 98], px: 40, depth: [0.45, 1], when: { dawn: 2, day: 1, dusk: 2, night: 0.6 }, power: 1.25, star: 2,
+    shape: { h: .36, mouth: 2, tail: 'fork', scale: .017, top: [.01,.096,.162,.189,.18,.144,.095,.059,.053], bot: [.019,.073,.112,.138,.144,.125,.086,.054,.048], fins: [[-1,.27,.86,.082,.069,.026,.029,1],[1,.62,.86,.061,.059,.024,.029],[1,.32,.41,.106,.081,.027,.05],[1,.3,.39,.01,.032,.061,.05]] }, col: { back: '#e8595f', side: '#ff9a94', belly: '#fff4f0', fin: '#ff9a94', mark: '#4fc4ff' }, mark: 'speck' },
+  { id: 'galchi', name: '갈치', at: ['beach'], size: [50, 160], px: 50, depth: [0.6, 1], when: { dawn: 0.6, day: 0.05, dusk: 1.2, night: 3.4 }, power: 1, star: 2,
+    shape: { h: .07, eel: true, mouth: 2, tail: 'none', scale: 0, top: [.01,.022,.029,.029,.027,.022,.016,.008,.004], bot: [.01,.025,.031,.031,.029,.024,.017,.009,.004], fins: [[-1,.08,.95,.021,.021,.003,.012]] }, col: { back: '#a8bccc', side: '#dfe9f2', belly: '#ffffff', fin: '#d0dce8', mark: '#ffffff' }, mark: 'none' },
+  { id: 'gomchi', name: '곰치', at: ['beach'], size: [45, 150], px: 50, depth: [0.3, 0.9], when: { dawn: 0.5, day: 0.1, dusk: 1, night: 2.6 }, power: 1.3, star: 2,
+    shape: { h: .1, eel: true, mouth: 2, tail: 'none', scale: 0, top: [.01,.036,.046,.046,.043,.038,.03,.019,.006], bot: [.013,.032,.042,.043,.039,.034,.026,.016,.005], fins: [[-1,.12,.98,.025,.028,.009,.014],[1,.46,.98,.016,.017,.007,.013]] }, col: { back: '#d8941c', side: '#f8c84c', belly: '#fff0b8', fin: '#e0a830', mark: '#33200c' }, mark: 'spots' },
+  { id: 'mahi', name: '만새기', at: ['beach'], size: [45, 160], px: 50, depth: [0.4, 1], when: { dawn: 1.2, day: 1.6, dusk: 1.4, night: 0.1 }, sky: { clear: 1.4 }, leap: true, power: 1.4, star: 2,
+    shape: { h: .25, mouth: 2, tail: 'veil', scale: 0, top: [.022,.11,.123,.118,.104,.082,.058,.035,.027], bot: [.024,.078,.099,.104,.096,.076,.053,.032,.024], fins: [[-1,.07,.95,.086,.075,.016,.02],[1,.5,.95,.049,.031,.011,.017]] }, col: { back: '#1f7fc0', side: '#5fc878', belly: '#ffe85a', fin: '#2f8ff0', mark: '#1f6fd0', tail: '#ffe03a' }, mark: 'speck' },
+  { id: 'napoleon', name: '나폴레옹피시', at: ['beach'], size: [55, 200], px: 56, depth: [0.35, 0.9], when: { dawn: 0.6, day: 1, dusk: 0.7, night: 0.05 }, power: 1.4, star: 3,
+    shape: { wide: 1.15, h: .39, tail: 'round', scale: .034, top: [.018,.176,.222,.197,.188,.161,.114,.079,.074], bot: [.035,.09,.126,.155,.159,.14,.103,.072,.069], fins: [[-1,.27,.92,.05,.059,.029,.042],[1,.55,.92,.05,.071,.026,.042]] }, col: { back: '#1c669c', side: '#2aa8b4', belly: '#c8f4d8', fin: '#3fb8b0', mark: '#174a7a', tail: '#4fc8b0' }, mark: 'scales' },
+  { id: 'sunfish', name: '개복치', at: ['beach'], size: [90, 300], px: 58, depth: [0.5, 1], when: { dawn: 0.5, day: 0.9, dusk: 0.5, night: 0.2 }, power: 1.3, star: 3,
+    shape: { form: 'mola', h: .66, tail: 'soft', scale: 0, top: [.01,.098,.186,.265,.302,.303,.276,.236,.213], bot: [.014,.098,.18,.255,.291,.292,.266,.229,.206], fins: [[-1,.71,.89,.284,.278,.071,.072],[1,.71,.89,.271,.265,.064,.072],[1,.3,.39,.046,.015,.031,.05]] }, col: { back: '#8c9ba8', side: '#c4d0d8', belly: '#ffffff', fin: '#8e9caa', mark: '#6c7b88' }, mark: 'none' },
+  { id: 'tuna', name: '참다랑어', at: ['beach'], size: [70, 270], px: 60, depth: [0.7, 1], when: { dawn: 1, day: 0.5, dusk: 1.1, night: 0.3 }, power: 1.6, star: 3,
+    shape: { h: .25, adipose: 1, tail: 'fork', scale: 0, top: [.01,.048,.084,.11,.112,.086,.049,.018,.014], bot: [.01,.05,.083,.11,.113,.088,.049,.018,.012], fins: [[-1,.3,.5,.07,.044,.01,.022,1],[1,.55,.6,.091,.065,.014,.052],[1,.65,.67,.02,.018,.006,.016],[1,.69,.7,.018,.017,.006,.016],[1,.73,.74,.017,.015,.005,.016],[1,.76,.78,.015,.014,.005,.016],[1,.8,.82,.014,.013,.004,.016],[1,.84,.86,.013,.012,.004,.016],[1,.88,.89,.011,.01,.003,.016],[1,.3,.39,.063,.048,.016,.05]] }, col: { back: '#1f3a74', side: '#5a7cac', belly: '#f4f8fa', fin: '#ffd82a', mark: '#3f8ae0', tail: '#2a3f68' }, mark: 'none' },
+  { id: 'sailfish', name: '돛새치', at: ['beach'], size: [110, 320], px: 64, depth: [0.6, 1], when: { dawn: 0.7, day: 0.9, dusk: 0.8, night: 0.05 }, sky: { clear: 1.3 }, leap: true, power: 1.65, star: 3,
+    shape: { bill: 1, h: .13, adipose: 1, tail: 'fork', scale: 0, top: [.01,.004,.005,.03,.057,.053,.037,.021,.015], bot: [.01,.004,.004,.031,.055,.051,.036,.019,.014], fins: [[-1,.34,.8,.167,.216,.021,.024,1],[1,.68,.78,.046,.036,.01,.03],[1,.87,.91,.02,.02,.009,.028],[1,.41,.49,.076,.072,.05,.05],[1,.39,.47,.009,.023,.028,.05]] }, col: { back: '#1f3f9c', side: '#4f84dc', belly: '#eef4fa', fin: '#2f62e0', mark: '#8fd4ff', tail: '#2a4a9c' }, mark: 'tiger' },
+  { id: 'hammerhead', name: '귀상어', at: ['beach'], size: [100, 380], px: 64, depth: [0.6, 1], when: { dawn: 0.6, day: 0.15, dusk: 0.9, night: 1.2 }, power: 1.65, star: 3,
+    shape: { bill: 2, h: .14, adipose: 1, tail: 'fork', scale: 0, top: [.013,.024,.045,.066,.067,.052,.033,.021,.021], bot: [.011,.02,.037,.052,.053,.041,.027,.017,.016], fins: [[-1,.35,.47,.113,.093,.021,.059],[1,.62,.71,.014,.011,0,.05]] }, col: { back: '#5f6f7c', side: '#84949f', belly: '#f6f8f8', fin: '#8495a2', mark: '#4a5966' }, mark: 'none' },
+  { id: 'manta', name: '대왕쥐가오리', at: ['beach'], size: [150, 500], px: 66, depth: [0.5, 1], when: { dawn: 0.6, day: 0.6, dusk: 0.8, night: 0.8 }, leap: true, power: 1.6, star: 3,
+    shape: { form: 'manta', h: .3, tail: 'none', scale: 0, top: [.02,.08,.13,.16,.15,.09,.04,.02,.012], bot: [.02,.06,.10,.11,.10,.06,.03,.016,.010], fins: [] }, col: { back: '#1c2438', side: '#2c3a54', belly: '#eef4fa', fin: '#34445e', mark: '#eef4fa' }, mark: 'none' },
   { id: 'moon', name: '달빛잉어', size: [70, 120], px: 56, depth: [0.45, 0.85], when: { dawn: 0, day: 0, dusk: 0, night: 0.8 }, sky: { clear: 1, cloudy: 0, rain: 0, fog: 0.5, snow: 0.4 }, power: 1.6, star: 4, hidden: true, glow: '#b9d0ff',
     shape: { h: 0.3, front: 0.72, dorsal: 1.2, whisker: 1, tail: 'veil', scale: 0.036, top: [.016,.056,.106,.15,.158,.138,.1,.066,.054], bot: [.02,.048,.084,.12,.132,.118,.084,.058,.05], fins: [[-1,.34,.78,.16,.12,.08,.08],[1,.7,.84,.13,.11,.05,.1],[1,.42,.52,.12,.1,.03,.09]] }, col: { back: '#e9eefc', side: '#ffffff', belly: '#dfe8ff', fin: '#b9ccff', mark: '#ffb04a' }, mark: 'koi' },
   { id: 'eunha', name: '은하송어', at: ['valley'], size: [45, 80], px: 46, depth: [0.4, 1], when: { dawn: 0, day: 0, dusk: 0, night: 1 }, sky: { clear: 1, cloudy: 0, rain: 0, fog: 0, snow: .6 }, power: 1.5, star: 4, hidden: true, glow: '#8a9cff',
     shape: { h: .23, adipose: 1, tail: 'veil', scale: .007, top: [.01,.043,.07,.093,.101,.089,.067,.05,.048], bot: [.021,.047,.073,.097,.104,.092,.065,.046,.045], fins: [[-1,.44,.61,.118,.096,.044,.06],[1,.69,.81,.098,.073,.033,.047],[1,.53,.61,.079,.05,.013,.05]] }, col: { back: '#151850', side: '#2f3596', belly: '#6f78d8', fin: '#7a86e8', mark: '#f490dc' }, mark: 'star' },
-  { id: 'imugi', name: '안개이무기', size: [130, 260], px: 64, depth: [0.6, 1], when: { dawn: 0.4, day: 0.05, dusk: 0.15, night: 0.4 }, sky: { clear: 0, cloudy: 0, rain: 0, snow: 0, fog: 3 }, power: 1.7, star: 4, hidden: true, glow: '#9ff0d8',
+  { id: 'seadragon', name: '노을해룡', at: ['beach'], size: [60, 140], px: 52, depth: [0.3, 0.9], when: { dawn: 0.1, day: 0, dusk: 1, night: 0 }, sky: { clear: 1, cloudy: .15, rain: 0, snow: 0, fog: 0 }, power: 1.4, star: 4, hidden: true, glow: '#ffb070',
+    shape: { form: 'dragon', h: .2, tail: 'none', scale: 0, top: [.01,.03,.05,.06,.06,.05,.03,.02,.01], bot: [.01,.03,.05,.06,.06,.05,.03,.02,.01], fins: [] }, col: { back: '#f45a72', side: '#ff8a4a', belly: '#ffe27a', fin: '#ff7a6a', mark: '#a44ad8' }, mark: 'none' },
+  { id: 'imugi', name: '안개이무기', at: ['lake', 'valley', 'beach'], size: [130, 260], px: 64, depth: [0.6, 1], when: { dawn: 0.4, day: 0.05, dusk: 0.15, night: 0.4 }, sky: { clear: 0, cloudy: 0, rain: 0, snow: 0, fog: 3 }, power: 1.7, star: 4, hidden: true, glow: '#9ff0d8',
     shape: { h: .1, whisker: 1, eel: true, tail: 'none', scale: .012, top: [.01,.034,.036,.043,.044,.039,.029,.016,.007], bot: [.01,.031,.036,.044,.045,.04,.029,.015,.006], fins: [[-1,.11,.98,.039,.033,.009,.018,1],[1,.56,.97,.021,.023,.007,.016]] }, col: { back: '#2f7a7c', side: '#6fbcac', belly: '#f2eecb', fin: '#f0c46a', mark: '#bff4e2' }, mark: 'ridge' },
 ];
 
 /** 바닥 가까이 사는 종: 물 위로 뛰어오르지 않고, 수족관에서도 아래쪽에 머문다 */
-export const LOW = new Set('mikkuri moraemuji dongsari tunggari dongja megi jangeo cheolgap kkeokji susu baegasari dukjung darter hillstream zebrapleco nopili koaro clownloach'.split(' '));
+export const LOW = new Set('mikkuri moraemuji dongsari tunggari dongja megi jangeo cheolgap kkeokji susu baegasari dukjung darter hillstream zebrapleco nopili koaro clownloach mandarin gwangeo bluespot gomchi'.split(' '));
 export const byId = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 export const livesIn = (sp, place) => (sp.at || ['lake']).includes(place);
 
@@ -232,6 +297,13 @@ function pattern(sp, C, c, u, v, L) {
     case 'hood': return u < 0.25 ? mix(c, C.mark, 0.9) : u < 0.29 ? mix(c, C.mark, 0.45) : c;
     case 'marble': return Math.abs(cloud(u * 13 + 3, v * 3.4 + 5) - 0.5) < 0.085 ? mix(c, C.mark, 0.85) : c;
     case 'koi': return mix(c, C.mark, smooth(0.52, 0.57, cloud(u * 6.5 + 2.2, v * 1.2 + 11)) * (1 - smooth(0.35, 0.6, v)));
+    // 바다 물고기
+    case 'clown': { const d = Math.min(Math.abs(u - 0.27), Math.abs(u - 0.58), Math.abs(u - 0.93)) * L; return d < Math.max(1, L * 0.045) ? C.mark : d < Math.max(1.8, L * 0.085) ? 0x17110e : c; }
+    case 'maze': return Math.abs(cloud(u * 9 + 3, v * 2.6 + 5) - 0.5) < 0.13 ? mix(c, C.mark, 0.9) : c;
+    case 'mask': return Math.abs(u - 0.13) < 0.05 ? mix(c, C.mark, 0.95) : Math.abs(u - 0.245) < 0.045 ? 0xfffaf0 : c;
+    case 'moor': return (u > 0.13 && u < 0.32) || (u > 0.66 && u < 0.87) ? mix(c, C.mark, 0.95) : u > 0.4 && u < 0.66 ? mix(c, 0xffe05a, 0.7) : c;
+    case 'cape': return u > 0.86 ? 0xffd21e : v < -0.1 && u > 0.1 && Math.hypot((u - 0.5) / 0.16, (v + 0.42) / 0.3) > 1 ? mix(c, C.mark, 0.92) : c;
+    case 'tiger': return u > 0.16 && v < 0.1 && ((u * L * 0.8 + Math.sin(v * 7 + u * 30) * 1.2) % 4 + 4) % 4 < 1.7 ? mix(c, C.mark, 0.8) : c;
     default: return c;
   }
 }
@@ -253,7 +325,8 @@ export const topLength = (sp, k) => (13 + sp.px * 0.76) * (0.85 + 0.35 * k);
 export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   const s = sp.shape, C = colorsOf(sp), K = sp.koi;
   const edge = mix(C.back, 0x0b1420, K ? 0.62 : 0.55), ch = Math.cos(heading), sh = Math.sin(heading);
-  const W = s.eel ? L * (sp.id === 'imugi' ? 0.045 : 0.032) : Math.max(1.3, L * (s.whisker === 3 ? 0.095 : 0.05 + 0.115 * s.h));
+  const W = (s.eel ? L * (sp.id === 'imugi' ? 0.045 : sp.id === 'gomchi' ? 0.05 : 0.032) : Math.max(1.3, L * (s.whisker === 3 ? 0.095 : 0.05 + 0.115 * s.h))) * (s.wide || 1);
+  if (s.form) return special(sp, L, heading, phase, bend, murk, water, C, edge, out);
   // 위에 덮이는 것부터 거꾸로 그린다: 이미 칠한 점은 건너뛰므로 점마다 색을 한 번만 구한다
   let ax = 0, bx = 0, x0 = GRID, x1 = -1, y0 = GRID, y1 = -1;
   const cut = (u) => { ax = L / 2 - u * L; bx = Math.sin(u * (s.eel ? 8 : 3.4) - phase) * L * (s.eel ? 0.075 : 0.05) * (0.15 + u * u * 1.5) + bend * u * u * L * 0.32; };      // u 코(0)~꼬리(1) 자리의 한 토막
@@ -267,7 +340,14 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   const put = (u, v, c) => { cut(u); const o = at(v); if (o >= 0) grid[o] = mix(c, water, murk); };
   const film = (k, j, rays, col = C.fin) => { const f = (k * rays) % 1; return mix(mix(col, water, 0.18 + 0.3 * j), edge, f < 0.3 ? 0.35 : 0); };
   if (s.whisker) for (const side of [1, -1]) for (let k = Math.ceil((s.whisker === 3 ? L * 0.13 : 2) * 2) - 1; k >= 0; k--) { const i = k * 0.5; put(-0.004 - (i * 0.55) / L, side * (W * 0.35 + i * 0.75 + Math.sin(phase * 0.5 + i * 0.5) * 0.5), edge); }
-  if (L > 13) for (const side of [1, -1]) { if (L > 32) put(0.07, side * W * 0.62, 0xd9c98e); put(0.095, side * W * 0.62, 0x0c1016); }
+  if (s.bill === 1) for (let i = Math.floor(L * 0.27); i >= 0; i--) put(-i / L, 0, i < 3 ? C.back : mix(C.back, 0xcfe0f0, 0.35));                                              // 뾰족한 부리
+  if (s.bill === 2) { // 망치 머리: 양 끝에 눈
+    const span = L * 0.15;
+    for (const side of [1, -1]) { put(0.03, side * (span + 0.6), 0x0c1016); put(0.012, side * (span + 0.6), 0xe8d890); }
+    for (let i = Math.floor(L * 0.075 * 2); i >= 0; i--) for (let j = Math.floor(span * 2); j >= -span * 2; j--) { const v = j * 0.5, a = Math.abs(v) / span; if (i / (L * 0.15) < 1 - a * 0.25) put((i * 0.5) / L - 0.012 + 0.03 * a * a, v, mix(C.back, C.side, i < 2 ? 0.95 : 0.35)); }
+  }
+  if (s.spike) for (let i = 0; i < L * 0.62; i += 3) for (const side of [1, -1]) { const q = i / (L * 0.72), w = Math.max(W * 0.2, W * (q < 0.3 ? Math.sqrt(Math.max(0, 1 - ((0.3 - q) / 0.315) ** 2)) : 1 - 0.8 * Math.pow((q - 0.3) / 0.7, 1.45))); put(0.05 + i / L, side * (w + 1.2), 0xfff4d8); }
+  if (L > 13 && s.bill !== 2) for (const side of [1, -1]) { if (L > 32) put(0.07, side * W * 0.62, 0xd9c98e); put(0.095, side * W * 0.62, 0x0c1016); }
   // 몸통: 등이 어둡고 옆구리로 갈수록 밝다
   const end = s.eel ? 1 : 0.84, steps = Math.ceil(L * 1.8);
   for (let i = Math.floor(steps * end); i >= 0; i--) {
@@ -295,7 +375,7 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   if (!s.eel) {
     // 꼬리지느러미: 위에서 보면 얇고, 저을 때마다 넓게 보인다
     if (s.tail === 'sword') for (let i = Math.ceil(0.75 * L) - 1; i >= 0; i--) { const k = (i * 0.4) / L; put(0.96 + k, W * 0.4 * (1 - k * 2), k > 0.24 ? edge : mix(C.fin, water, 0.1)); }             // 길게 뻗은 칼
-    const len = { veil: 0.25, fan: 0.27 }[s.tail] || 0.19, n = Math.ceil(L * len * 1.8), wide = W * ({ round: 0.75, sword: 0.75, fan: 1.25 }[s.tail] || 1) * (0.8 + 0.25 * Math.sin(phase)), fork = s.tail === 'fork' || s.tail === 'veil';
+    const len = { veil: 0.25, fan: 0.27 }[s.tail] || 0.19, n = Math.ceil(L * len * 1.8), wide = W * (s.bill === 2 ? 0.3 : 1 / (s.wide > 1.4 ? 1.7 : 1)) * ({ round: 0.75, sword: 0.75, fan: 1.25 }[s.tail] || 1) * (0.8 + 0.25 * Math.sin(phase)), fork = s.tail === 'fork' || s.tail === 'veil';
     for (let i = n; i >= 0; i--) {
       const k = i / n, w = W * 0.2 + wide * Math.pow(k, 0.9);
       cut(0.81 + k * len);
@@ -306,15 +386,28 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
         if (o >= 0) grid[o] = mix(film((v / w + 1) / 2, k, 6, C.core && Math.abs(v / w) < 0.4 ? C.core : C.tail), water, murk);
       }
     }
+    // 날치의 날개와 쏠배감펭의 부채
+    if (s.wing) for (const side of [1, -1]) {
+      const R = L * (s.wing === 1 ? 0.44 : 0.3), n = Math.ceil(R * 1.7), turn = s.wing === 1 ? 0.62 : 1.5, open = (s.wing === 1 ? 0.62 : 0.05) + 0.07 * Math.sin(phase * 0.6 + side);
+      for (let i = n; i >= 0; i--) for (let j = n; j >= 0; j--) {
+        const k = i / n, a = open + k * turn, q = j / n, r = R * q * (s.wing === 1 ? 1 - 0.5 * k * k : 0.86 + 0.14 * Math.cos(k * 31));
+        cut(0.24 + (Math.sin(a) * r) / L);
+        const o = at(side * (W * 0.7 + Math.cos(a) * r));
+        if (o >= 0) grid[o] = mix(s.wing === 1 ? (q > 0.88 ? mix(C.fin, 0xffffff, 0.6) : (k * 7) % 1 < 0.24 ? C.mark : mix(C.fin, water, 0.12)) : (q * 4.6) % 1 < 0.5 ? C.mark : C.fin, water, murk);
+      }
+    }
     // 부채처럼 펼친 가슴지느러미와 배지느러미
     for (const side of [1, -1]) for (const [u0, len, flap] of PADDLES) {
       const n = Math.ceil(L * len * 1.6), open = 0.55 + flap * Math.sin(phase * 0.8 + side);
       for (let i = n; i >= 0; i--) for (let j = n; j >= 0; j--) { const a = open + (i / n) * 0.75, q = j / n, r = L * len * q * (1 - 0.3 * (i / n)); cut(u0 + (Math.sin(a) * r) / L); const o = at(side * (W * 0.75 + Math.cos(a) * r)); if (o >= 0) grid[o] = mix(film(i / n, q, 4), water, murk); }
     }
   }
-  // 어두운 테두리(물빛 위에서 모습이 또렷해진다)를 두르고 가로줄로 묶는다
-  const rim = mix(edge, water, 0.3 + murk * 0.6);
+  return pack(x0, x1, y0, y1, mix(edge, water, 0.3 + murk * 0.6), out);
+}
+/** 어두운 테두리(물빛 위에서 모습이 또렷해진다)를 두르고 가로줄로 묶는다 */
+function pack(x0, x1, y0, y1, rim, out) {
   out.length = 0;
+  if (x1 < x0) return out;
   x0 = Math.max(0, x0 - 1); x1 = Math.min(GRID - 1, x1 + 1);
   for (let y = Math.max(0, y0 - 1); y <= Math.min(GRID - 1, y1 + 1); y++) {
     let from = 0, was = -1;
@@ -329,6 +422,103 @@ export function topFish(sp, L, heading, phase, bend, murk, water, out) {
   }
   for (let y = y0; y <= y1; y++) grid.fill(-1, y * GRID + x0, y * GRID + x1 + 1);
   return out;
+}
+// ---------------------------------------------------------------- 보통 물고기와 생김새가 다른 것들
+const DOTS = Array.from({ length: 22 }, (_, i) => { const a = i * 2.4, r = 0.2 + 0.62 * Math.sqrt((i + 0.5) / 22); return [Math.cos(a) * r - 0.06, Math.sin(a) * r, 0.075 + 0.03 * hash(i, 4)]; });
+/** 몸의 자리(u 앞, v 옆. 몸길이에 대한 비율)에 놓이는 색. 몸 밖이면 -1. p 젓는 때 */
+const PLAN = {
+  // 가오리: 둥근 몸판의 가장자리가 물결치고, 가는 꼬리가 따라온다
+  ray(C, u, v, p, L) {
+    const x = (u - 0.12) / 0.31, y = v / 0.32, a = Math.atan2(Math.abs(y), x), r = Math.hypot(x, y), R = 1 + 0.045 * Math.sin(a * 5 - p * 1.1), t = (-u - 0.14) / 0.5;
+    if (r < R) {
+      if (Math.hypot(x - 0.42, Math.abs(y) - 0.2) < 1.15 / (0.31 * L)) return 0x0c1016;
+      for (const [a1, b1, q] of DOTS) { const d = Math.hypot(x - a1, y - b1); if (d < q) return L > 30 && d < q * 0.45 ? mix(C.mark, 0xffffff, 0.55) : C.mark; }
+      return mix(mix(C.side, C.back, smooth(0.75, 0.2, r) * 0.7), C.belly, smooth(R - 0.2, R, r) * 0.8);
+    }
+    return t > 0 && t < 1 && Math.abs(v - 0.035 * Math.sin(p * 0.5 + t * 3) * t) < Math.max(0.55 / L, 0.03 * (1 - t)) ? (t < 0.7 && Math.abs(v) > 0.006 ? C.mark : C.back) : -1;
+  },
+  // 쥐가오리: 커다란 날개를 천천히 젓는다
+  manta(C, u, v, p, L) {
+    const flap = Math.sin(p * 0.45), S = 0.62 * (0.88 + 0.12 * flap), s = Math.abs(v) / S, x = (u - 0.02) / 0.62, lead = 0.4 - 0.02 * s - 0.6 * s ** 2.3 + 0.05 * Math.exp(-(((s - 0.2) / 0.1) ** 2)), trail = -0.44 + 0.4 * s ** 0.72 - 0.1 * s ** 5;
+    if (s < 1 && x < lead && x > trail) {
+      if (Math.hypot((x - 0.19 + 0.42 * (s - 0.3)) / 0.09, (s - 0.33) / 0.17) < 1) return C.belly;
+      if (lead - x < 0.035) return mix(C.side, 0xa8c4e8, 0.6);
+      const k = clamp01((lead - x) / (lead - trail));
+      return mix(C.back, C.side, clamp01(s * 0.7 + (flap > 0 ? 0.25 : 0) * s + (k < 0.18 ? 0.3 : 0)));
+    }
+    if (x > 0.34 && x < 0.62 && Math.abs(s - 0.18 + 0.5 * Math.max(0, x - 0.4)) < 0.045) return C.fin;
+    const t = (-x - 0.38) / 0.95;
+    return t > 0 && t < 1 && Math.abs(v - 0.05 * Math.sin(p * 0.3 + t * 3) * t) < Math.max(0.5 / L, 0.018 * (1 - t)) ? C.back : -1;
+  },
+  // 넙치: 바닥에 옆으로 누운 납작한 몸. 두 눈이 한쪽에 몰려 있다
+  flat(C, u, v, p, L) {
+    const x = (u - 0.045) / 0.385, y = v / 0.215, r = Math.hypot(x, y * (1 + 0.18 * Math.max(0, -x))), t = (-u - 0.335) / 0.16, w = 0.05 * Math.sin(x * 9 + p);
+    if (r < 1) {
+      if (Math.hypot(u - 0.33, v + 0.015) < 1.1 / L || Math.hypot(u - 0.31, v - 0.05) < 1.1 / L) return 0x0c1016;
+      const q = cloud(u * 17 + 3, v * 17 + 9);
+      return q > 0.62 ? C.mark : q < 0.33 ? C.belly : hash(Math.floor(u * L * 0.6), Math.floor(v * L * 0.6)) > 0.93 ? 0xf4e4b8 : mix(C.side, C.back, smooth(0.3, 1, r) * 0.5);
+    }
+    if (r < 1.3 + w && x > -0.98 && x < 0.86) return (x * 14 + 40) % 1 < 0.34 ? mix(C.fin, C.mark, 0.6) : C.fin;
+    return t > 0 && t < 1 && Math.abs(v) < 0.05 + 0.075 * t ? ((v / (0.05 + 0.075 * t) + 1) * 3) % 1 < 0.3 ? mix(C.fin, C.mark, 0.6) : C.fin : -1;
+  },
+  // 바다거북: 앞발을 날개처럼 젓는다
+  turtle(C, u, v, p, L) {
+    const x = (u + 0.02) / 0.3, y = v / 0.235, r = Math.hypot(x, y * (1 + 0.16 * Math.max(0, -x))), s = Math.abs(v), beat = Math.sin(p * 0.45), side = (bx, by, a, len, w) => { const du = u - bx, dv = s - by, along = du * Math.cos(a) + dv * Math.sin(a), off = -du * Math.sin(a) + dv * Math.cos(a), k = along / len; return k > 0 && k < 1 && Math.abs(off + 0.05 * k * k) < w * (1 - k * 0.72) + 0.006; };
+    if (r < 1) {
+      const e = Math.abs(x * 1.9 + 20 - Math.round(x * 1.9 + 20)), rib = Math.abs(y) < 0.36 ? e : Math.abs(((x + 0.27) * 1.9 + 20) % 1 - 0.5);
+      return r > 0.86 ? C.belly : (Math.abs(Math.abs(y) - 0.36) < 0.07 || (Math.abs(y) < 0.36 ? e > 0.42 : rib > 0.43)) ? C.back : mix(C.side, C.belly, cloud(u * 21, v * 21) * 0.4);
+    }
+    if (Math.hypot((u - 0.37) / 0.085, v / 0.062) < 1) return s > 0.03 && u > 0.38 && s * L > 1.1 && s * L < 2.4 ? 0x0c1016 : hash(Math.floor(u * L * 0.5), Math.floor(v * L * 0.5)) > 0.6 ? C.mark : C.fin;
+    if (side(0.17, 0.12, 1.95 - 0.62 * beat, 0.4, 0.07) || side(-0.24, 0.12, 2.55 + 0.2 * beat, 0.16, 0.05)) return hash(Math.floor(u * L * 0.45), Math.floor(v * L * 0.45)) > 0.55 ? C.mark : C.fin;
+    return u < -0.3 && u > -0.38 && s < 0.02 ? C.fin : -1;
+  },
+  // 개복치: 수면 가까이에서 옆으로 누워 햇볕을 쬔다
+  mola(C, u, v, p, L) {
+    const x = u / 0.37, y = v / 0.285, sway = 0.05 * Math.sin(p * 0.5), k = (Math.abs(v) - 0.2) / 0.36, at = -0.2 - 0.12 * k + sway * k * Math.sign(v);
+    if (x > -0.82 && Math.hypot(x, y) < 1) {
+      if (Math.hypot(u - 0.22, v + 0.035) < 1.3 / L) return 0x0c1016;
+      if (Math.hypot((u - 0.085) / 0.028, (v - 0.01) / 0.06) < 1) return C.mark;
+      const q = cloud(u * 11 + 2, v * 11 + 6);
+      return q > 0.62 ? C.back : q < 0.36 ? C.belly : mix(C.side, C.back, smooth(-0.1, 0.9, -y) * 0.45);
+    }
+    if (x <= -0.8 && x > -1.02 - 0.05 * Math.cos(v * 40) && Math.abs(y) < 0.72) return C.fin;
+    return k > 0 && k < 1 && Math.abs(u - at) < 0.075 * (1 - k * 0.62) ? ((u - at) * 40 + 40) % 1 < 0.3 ? C.mark : C.fin : -1;
+  },
+};
+/** 선 채로 헤엄치는 해마와 해룡: 등뼈의 점 [x, y(위), 굵기]. 몸길이에 대한 비율 */
+const SPINE = {
+  horse: [[0.36, 0.34, 0.024], [0.22, 0.385, 0.024], [0.1, 0.42, 0.07], [0.0, 0.37, 0.062], [-0.06, 0.25, 0.05], [-0.05, 0.1, 0.092], [0.0, -0.05, 0.08], [0.0, -0.18, 0.048], [-0.02, -0.3, 0.034], [0.03, -0.41, 0.028], [0.13, -0.45, 0.024], [0.2, -0.39, 0.02], [0.17, -0.31, 0.018], [0.115, -0.33, 0.016]],
+  dragon: [[0.5, 0.2, 0.012], [0.35, 0.255, 0.012], [0.25, 0.29, 0.032], [0.175, 0.25, 0.028], [0.13, 0.15, 0.022], [0.08, 0.035, 0.036], [-0.02, -0.045, 0.04], [-0.13, -0.05, 0.028], [-0.26, -0.015, 0.017], [-0.39, -0.03, 0.012], [-0.5, -0.12, 0.009]],
+};
+const SUNSET = [0xffe27a, 0xffc04e, 0xff8a4a, 0xf45a72, 0xc848a8, 0x8a4ad8, 0x6a54f0], ramp = (t) => { const g = clamp01(t) * 5.999, i = Math.floor(g); return mix(SUNSET[i], SUNSET[i + 1], g - i); };
+/** 해룡의 잎사귀: [등뼈의 자리 0~1, 뻗는 각도, 길이] */
+const LEAVES = [[0.21, 2.0, 0.13], [0.24, 1.3, 0.1], [0.4, 2.75, 0.14], [0.52, 2.5, 0.17], [0.62, 2.1, 0.14], [0.74, 1.9, 0.13], [0.86, 1.8, 0.1], [0.36, 0.1, 0.1], [0.5, -0.8, 0.16], [0.6, -1.4, 0.16], [0.71, -1.7, 0.14], [0.82, -1.7, 0.12], [0.99, -2.3, 0.15], [0.99, -2.9, 0.13]];
+function special(sp, L, heading, phase, bend, murk, water, C, edge, out) {
+  const kind = sp.shape.form;
+  let x0 = GRID, x1 = -1, y0 = GRID, y1 = -1;
+  const set = (x, y, c) => { x += HALF; y += HALF; if (x < 0 || y < 0 || x >= GRID || y >= GRID) return; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; grid[y * GRID + x] = mix(c, water, murk); };
+  if (PLAN[kind]) {
+    const ch = Math.cos(heading), sh = Math.sin(heading), R = Math.min(HALF - 1, Math.ceil(L * 0.72)), V = Math.ceil(R * SQUASH), f = PLAN[kind];
+    for (let y = -V; y <= V; y++) for (let x = -R; x <= R; x++) { const dy = y / SQUASH, u = (x * ch + dy * sh) / L, v = (dy * ch - x * sh) / L + bend * 0.25 * Math.min(0, u) * u * 4, c = f(C, u, v, phase, L); if (c >= 0) set(x, y, c); }
+    return pack(x0, x1, y0, y1, mix(edge, water, 0.3 + murk * 0.6), out);
+  }
+  const P = SPINE[kind], way = Math.cos(heading) < 0 ? -1 : 1, n = P.length - 1, horse = kind === 'horse', N = Math.ceil(L * 2.6), sway = (y) => Math.sin(phase * 0.5 + y * 4) * 0.02;
+  const bone = (t) => { const g = Math.min(n - 1e-6, Math.max(0, t * n)), i = Math.floor(g), q = g - i, k = [0, 1, 2].map((j) => { const a = P[Math.max(0, i - 1)][j], b = P[i][j], c = P[i + 1][j], d = P[Math.min(n, i + 2)][j]; return b + 0.5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - d + q * (3 * (b - c) + d - a))); }); return k; };
+  const plot = (x, y, c) => set(Math.round((x + sway(y)) * L * way), Math.round(-y * L), c);
+  if (!horse) for (const [t, a, len] of LEAVES) { // 잎사귀가 저마다 살랑인다
+    const [bx, by] = bone(t), tip = ramp(t + 0.1), root = ramp(t), w = a + 0.16 * Math.sin(phase * 0.7 + t * 11);
+    for (let i = 0; i <= 22; i++) for (let j = -7; j <= 7; j++) { const k = i / 22, q = j / 7, wide = 0.42 * Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.8)) * (0.72 + 0.28 * Math.cos(k * 19)), g = w + q * wide; plot(bx + Math.cos(g) * len * k, by + Math.sin(g) * len * k, Math.abs(q) < 0.12 ? root : k > 0.8 ? mix(tip, 0xfff0c0, 0.45) : tip); }
+  }
+  if (horse) for (let i = 0; i <= 14; i++) for (let j = 0; j <= 8; j++) { const k = i / 14, q = j / 8; plot(-0.11 - 0.09 * q - 0.015 * Math.sin(phase * 3 + k * 7) * q, 0.03 - 0.17 * k + 0.02 * q, (i & 1) ? C.fin : mix(C.fin, C.back, 0.35)); }      // 파르르 떠는 등지느러미
+  for (let i = N; i >= 0; i--) {
+    const t = i / N, [x, y, r] = bone(t), [xa, ya] = bone(Math.min(1, t + 0.01)), h = Math.hypot(xa - x, ya - y) || 1, nx = -(ya - y) / h, ny = (xa - x) / h, m = Math.max(1, Math.round(r * L * 2)), ring = t > (horse ? 0.3 : 0.32) && Math.floor(t * L * (horse ? 1.05 : 1)) % 3 === 0;
+    for (let j = -m; j <= m; j++) { const q = j / m, lit = q * (nx > 0 ? 1 : -1); let c = horse ? mix(C.side, lit > 0.2 ? C.belly : C.back, lit > 0.2 ? 0.55 : 0.4 * smooth(0, 1, -lit)) : mix(ramp(t * 0.95), lit > 0.25 ? 0xfff0c0 : 0x5a2048, lit > 0.25 ? 0.4 : 0.22 * smooth(0, 1, -lit)); if (ring) c = mix(c, horse ? C.mark : 0x7a2a5a, 0.42); plot(x + nx * r * q, y + ny * r * q, c); }
+  }
+  const [ex, ey] = bone(horse ? 0.165 : 0.21);
+  plot(ex, ey + 0.012, 0x0c1016);
+  if (L > 24) plot(ex + 1 / L, ey + 0.012 + 1 / L, 0xfff8e0);
+  if (horse) for (const a of [-0.02, 0.03, 0.08]) { plot(a, 0.47, C.back); plot(a, 0.5, C.side); }                 // 머리의 왕관
+  return pack(x0, x1, y0, y1, mix(edge, water, 0.3 + murk * 0.6), out);
 }
 const PADDLES = [[0.5, 0.08, 0.05], [0.25, 0.15, 0.12]];      // 배지느러미, 가슴지느러미 [자리, 길이, 젓는 폭]
 /** 종마다 쓰는 색을 숫자로 바꿔 둔 것 */

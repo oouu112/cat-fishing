@@ -1,5 +1,6 @@
 // 상점: 파는 물건과 저장. 물건은 모두 꾸미기용이라 낚시에는 영향을 주지 않는다.
-import { SPECIES, byId, crownOf } from './fish.js';
+import { SPECIES, byId, crownOf, livesIn } from './fish.js';
+import { PLACES } from './place.js';
 import { cleanKoi, startPond } from './breed.js';
 import { cleanLord } from './lord.js';
 import { HOMES, fitsHome } from './home.js';
@@ -10,14 +11,23 @@ export const ITEMS = [
   { id: 'yard', tab: 'go', name: '마당 연못', price: 60, need: 'bowl', note: '비단잉어가 알을 낳는 연못이에요' },
   { id: 'tank', tab: 'go', name: '거실 수족관', price: 480, need: 'yard', note: '아무리 큰 물고기도 16마리까지' },
   { id: 'valley', tab: 'go', name: '산골 계곡', price: 250, note: '구름 위, 후지산이 보이는 못이에요' },
+  { id: 'beach', tab: 'go', name: '야자수 해변', price: 400, note: '방갈로와 산호가 있는 따뜻한 바다예요' },
   { id: 'pinwheel', tab: 'prop', name: '바람개비', price: 30, note: '바람이 세면 더 빨리 돌아요' },
+  { id: 'kite', tab: 'prop', name: '가오리연', price: 35, note: '하늘 높이 꼬리를 흔들어요' },
+  { id: 'flamingo', tab: 'prop', name: '홍학 튜브', price: 40, note: '물 위를 둥둥 떠다녀요' },
   { id: 'telescope', tab: 'prop', name: '망원경', price: 50, note: '맑은 밤하늘을 올려다봐요' },
+  { id: 'parasol', tab: 'prop', name: '파라솔', price: 60, note: '시원한 그늘에 누워 볼까요' },
+  { id: 'cart', tab: 'prop', name: '꽃수레', price: 70, note: '들꽃을 한가득 실었어요' },
+  { id: 'hammock', tab: 'prop', name: '해먹', price: 75, note: '바람에 흔들흔들' },
   { id: 'ducks', tab: 'prop', name: '오리 가족', price: 80, note: '엄마 뒤를 졸졸 따라다녀요' },
   { id: 'bulbs', tab: 'prop', name: '꼬마전구', price: 90, note: '해가 지면 물가가 환해져요' },
+  { id: 'sloop', tab: 'prop', name: '꼬마 돛단배', price: 90, note: '바람이 불면 더 빨리 가요' },
   { id: 'canoe', tab: 'prop', name: '빨간 카누', price: 100, note: '물결을 따라 흔들려요' },
   { id: 'fire', tab: 'prop', name: '모닥불', price: 110, note: '타닥타닥 따뜻해요' },
   { id: 'lantern', tab: 'prop', name: '연꽃등', price: 130, note: '밤이면 물 위에서 은은하게 빛나요' },
   { id: 'tent', tab: 'prop', name: '텐트', price: 150, note: '오늘은 여기서 자고 갈까요' },
+  { id: 'beacon', tab: 'prop', name: '꼬마 등대', price: 160, note: '밤이면 불빛이 천천히 돌아요' },
+  { id: 'mill', tab: 'prop', name: '풍차', price: 180, note: '바람을 따라 날개가 돌아요' },
   { id: 'red', tab: 'bob', name: '빨간 찌', price: 0, note: '처음부터 쓰던 찌예요' },
   { id: 'acorn', tab: 'bob', name: '도토리 찌', price: 15, note: '숲에서 주웠어요' },
   { id: 'duck', tab: 'bob', name: '오리 찌', price: 25, note: '꽥 소리는 안 나요' },
@@ -31,6 +41,7 @@ export const ITEMS = [
   { id: 'rain', tab: 'hat', name: '노란 우비 모자', price: 40, note: '비 오는 날 써 보세요' },
   { id: 'flower', tab: 'hat', name: '꽃 밀짚모자', price: 50, note: '들꽃을 꽂았어요' },
   { id: 'leaf', tab: 'hat', name: '연잎 모자', price: 60, note: '연못에서 하나 빌려 왔어요' },
+  { id: 'captain', tab: 'hat', name: '선장 모자', price: 0, gift: '바다의 주인을 만나면 받아요', note: '너울이 물 위로 밀어 올려 주었어요' },
   { id: 'calico', tab: 'cat', name: '삼색이', price: 0, note: '언제나 옆자리에' },
   { id: 'cheese', tab: 'cat', name: '치즈', price: 60, note: '햇볕 드는 자리를 좋아해요' },
   { id: 'mackerel', tab: 'cat', name: '고등어', price: 60, note: '이름만 고등어예요' },
@@ -88,10 +99,10 @@ export const writeSave = (s) => {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 못 해도 놀 수는 있다 */ }
 };
 
-export const owned = (s, it) => it.price === 0 || !!s.own[it.id];
+export const owned = (s, it) => (it.price === 0 && !it.gift) || !!s.own[it.id];
 export const inUse = (s, it) => (it.tab === 'prop' ? s.use.props.includes(it.id) : it.id === 'scarf' ? !!s.use.scarf : it.tab === 'go' ? false : s.use[it.tab] === it.id);
-/** 살 수 있는가: '' 살 수 있음, 'need' 먼저 살 것이 있음, 'coins' 코인이 모자람 */
-export const blocked = (s, it) => (it.need && !s.own[it.need] ? 'need' : s.coins < it.price ? 'coins' : '');
+/** 살 수 있는가: '' 살 수 있음, 'gift' 사는 것이 아니라 받는 것, 'need' 먼저 살 것이 있음, 'coins' 코인이 모자람 */
+export const blocked = (s, it) => (it.gift ? 'gift' : it.need && !s.own[it.need] ? 'need' : s.coins < it.price ? 'coins' : '');
 /** 산 물건을 쓰거나 놓고, 이미 쓰는 소품과 목도리는 치운다 */
 export function toggle(s, it) {
   if (it.tab === 'prop') s.use.props = s.use.props.includes(it.id) ? s.use.props.filter((id) => id !== it.id) : [...s.use.props, it.id];
@@ -123,4 +134,6 @@ export function record(s, sp, cm) {
   return { crown, isNew, isBest, coins };
 }
 export const countOf = (s, list) => list.filter((sp) => s.log[sp.id]).length;
-export const GROUPS = [['호숫가', SPECIES.filter((sp) => !sp.hidden && (sp.at || ['lake']).includes('lake'))], ['산골 계곡', SPECIES.filter((sp) => !sp.hidden && sp.at && !sp.at.includes('lake'))], ['히든', SPECIES.filter((sp) => sp.hidden)]];
+/** 도감의 묶음: 장소마다 (두 곳에 사는 종은 먼저 열리는 곳에), 그리고 히든 */
+const firstHome = (sp) => Object.keys(PLACES).find((p) => livesIn(sp, p));
+export const GROUPS = [...Object.entries(PLACES).map(([p, P]) => [P.name, SPECIES.filter((sp) => !sp.hidden && firstHome(sp) === p)]), ['히든', SPECIES.filter((sp) => sp.hidden)]];

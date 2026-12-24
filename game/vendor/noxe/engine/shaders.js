@@ -83,6 +83,9 @@ uniform float uMoon;
 uniform vec2 uMoonPos;
 uniform float uMoonPhase;   // 0 new, 0.5 full (added for cat-fishing)
 uniform float uMoonLow;     // 1 near the horizon: bigger and golden (added for cat-fishing)
+uniform float uSun;         // a setting sun over the sea: 0 hidden, 1 shown (added for cat-fishing)
+uniform vec2 uSunPos;
+uniform float uSunLow;      // 0 high and yellow, 1 at the horizon and red
 
 float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n2(vec2 p) {
@@ -178,6 +181,15 @@ vec3 sky(vec2 uv, ivec2 p) {
     curtain *= 0.6 + 0.4 * sin(uv.x * 9.0 - uTime * 0.4);
     vec3 ac = mix(vec3(0.12, 1.0, 0.5), vec3(0.55, 0.22, 0.95), smoothstep(0.03, 0.2, hh));
     c += ac * curtain * uAurora * 1.25;
+  }
+  // the setting sun: a flat disc with a wide warm glow that fills the sky around it (added for cat-fishing)
+  if (uSun > 0.0) {
+    vec2 sp = floor(uSunPos * uRes + 0.5);
+    float r = floor(uRes.y * (0.040 + 0.012 * uSunLow));
+    float d = length(fp + 0.5 - sp);
+    vec3 face = mix(vec3(2.3, 1.95, 1.15), vec3(2.5, 1.05, 0.42), uSunLow);
+    c += mix(vec3(0.75, 0.55, 0.25), vec3(0.95, 0.36, 0.12), uSunLow) * uSun * (0.62 * exp(-max(0.0, d - r) / (r * 1.5)) + 0.30 * exp(-length((fp + 0.5 - sp) * vec2(0.42, 1.0)) / (r * 2.6)));
+    if (d < r) c = mix(c, face, uSun);
   }
   // moon: a cratered disc with a halo
   if (uMoon > 0.0) {

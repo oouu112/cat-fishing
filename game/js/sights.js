@@ -2,7 +2,7 @@
 // 하늘과 동물은 풍경(3D) 안에 얇은 판으로 세워서 산과 나무에 가려지고 물에도 비친다.
 import * as THREE from 'three';
 import { ANIMALS } from './sightart.js';
-import { depthAt, height, place } from './place.js';
+import { depthAt, height, place, shoreAt } from './place.js';
 import { byId } from './fish.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
@@ -11,25 +11,34 @@ const DAY = (e) => e.daylight > 0.75, NIGHT = (e) => e.night > 0.85, DIM = (e) =
 
 /** name 이름, hint 아직 못 봤을 때의 귀띔, at 장소, rare 드문 정도(작을수록 드묾), when 나올 수 있는 때 */
 export const SIGHTS = [
-  { id: 'rainbow', name: '무지개', hint: '비가 막 그친 낮', at: ['lake', 'valley'], rare: 0, when: () => false },
-  { id: 'meteor', name: '별똥별', hint: '구름 없는 밤', at: ['lake', 'valley'], rare: 1, when: (e) => NIGHT(e) && CLEAR(e) },
+  { id: 'rainbow', name: '무지개', hint: '비가 막 그친 낮', at: ['lake', 'valley', 'beach'], rare: 0, when: () => false },
+  { id: 'meteor', name: '별똥별', hint: '구름 없는 밤', at: ['lake', 'valley', 'beach'], rare: 1, when: (e) => NIGHT(e) && CLEAR(e) },
   { id: 'geese', name: '기러기 떼', hint: '새벽이나 노을 진 하늘', at: ['lake', 'valley'], rare: 1.1, when: (e) => DIM(e) && DRY(e) },
   { id: 'king', name: '물총새', hint: '낮에 등불 위를 보세요', at: ['lake', 'valley'], rare: 1.2, when: (e) => DAY(e) && DRY(e) },
   { id: 'deer', name: '고라니', hint: '새벽이나 저녁의 물가', at: ['lake', 'valley'], rare: 1.1, when: (e) => (DIM(e) || e.hour < 10 || (e.hour > 16 && e.night < 0.8)) && e.cur.rain < 0.3 },
   { id: 'otter', name: '수달', hint: '물결이 저 혼자 갈라지면', at: ['lake', 'valley'], rare: 0.9, when: () => true },
-  { id: 'school', name: '은빛 물고기 떼', hint: '물속이 반짝일 때', at: ['lake', 'valley'], rare: 0.9, when: (e) => e.night < 0.6 },
+  { id: 'school', name: '은빛 물고기 떼', hint: '물속이 반짝일 때', at: ['lake', 'valley', 'beach'], rare: 0.9, when: (e) => e.night < 0.6 },
   { id: 'owl', name: '부엉이', by: ['울음소리 녹음 felix.blume · CC0', 'https://freesound.org/people/felix.blume/sounds/612651/'], hint: '밤에 등불 위를 보세요', at: ['lake', 'valley'], rare: 1, when: (e) => NIGHT(e) && e.cur.rain < 0.2 },
   { id: 'firefly', name: '반딧불이', hint: '맑은 밤의 물가 풀숲', at: ['lake', 'valley'], rare: 0, when: () => false },          // 다른 볼거리와 따로 나온다
-  { id: 'balloon', name: '열기구', hint: '맑은 낮, 산 위의 하늘', at: ['lake'], rare: 0.9, when: (e) => DAY(e) && CLEAR(e) },
+  { id: 'balloon', name: '열기구', hint: '맑은 낮의 하늘', at: ['lake', 'beach'], rare: 0.9, when: (e) => DAY(e) && CLEAR(e) },
   { id: 'dragonfly', name: '고추잠자리', hint: '볕 좋은 낮의 물 위', at: ['lake'], rare: 1, when: (e) => e.daylight > 0.5 && DRY(e) },
   { id: 'leaves', name: '낙엽비', hint: '숲에 바람이 불 때', at: ['lake'], rare: 0.9, when: (e) => e.night < 0.7 && DRY(e) },
   { id: 'aurora', name: '오로라', hint: '눈이 그친 깊은 밤', at: ['lake'], rare: 0.35, when: (e) => e.night > 0.95 && e.cur.clouds < 0.35 && (e.snowCover > 0.05 || Math.random() < 0.3) },
   { id: 'bear', name: '반달가슴곰', hint: '못 뒤의 등성이', at: ['valley'], rare: 0.6, when: (e) => e.night < 0.75 && e.cur.rain < 0.3 },
   { id: 'butterfly', name: '나비 떼', hint: '볕 좋은 낮의 꽃밭', at: ['valley'], rare: 1, when: (e) => DAY(e) && DRY(e) },
+  { id: 'dolphin', name: '돌고래', hint: '맑은 날, 산호 띠 너머', at: ['beach'], rare: 1, when: (e) => e.night < 0.6 && DRY(e) },
+  { id: 'turtle', name: '바다거북', hint: '잔잔한 낮의 바닷속', at: ['beach'], rare: 1, when: (e) => e.night < 0.7 && e.cur.rain < 0.3 },
+  { id: 'whale', name: '고래', hint: '수평선을 오래 바라보면', at: ['beach'], rare: 0.55, when: (e) => e.daylight > 0.35 && DRY(e) },
+  { id: 'hermit', name: '소라게', hint: '발치의 모래밭', at: ['beach'], rare: 0.9, when: (e) => e.night < 0.8 && e.cur.rain < 0.3 },
+  { id: 'pelican', name: '펠리컨', hint: '낮에 등불 위를 보세요', at: ['beach'], rare: 1, when: (e) => DAY(e) && DRY(e) },
+  { id: 'fireworks', name: '불꽃놀이', hint: '맑은 밤, 방갈로 마을', at: ['beach'], rare: 1, when: (e) => NIGHT(e) && e.cur.rain < 0.1 && e.cur.fog < 0.3 },
+  { id: 'glowsea', name: '빛나는 파도', hint: '깊은 밤의 물가', at: ['beach'], rare: 0.8, when: (e) => e.night > 0.95 && e.cur.rain < 0.2 },
   { id: 'petals', name: '꽃보라', hint: '벚나무에 바람이 불 때', at: ['valley'], rare: 0.9, when: (e) => e.night < 0.7 && DRY(e) },
 ];
 export const sightById = Object.fromEntries(SIGHTS.map((s) => [s.id, s]));
 
+/** 물속을 지나가는 바다거북 (물고기처럼 그린다) */
+const TURTLE = { id: 'turtle', depth: [0.2, 0.8], power: 1, shape: { form: 'turtle' }, col: { back: '#6a4a24', side: '#b88a3e', belly: '#e8d08a', fin: '#7f9a5a', mark: '#4a5f34' } };
 const TEX = {};
 /** 동물 그림 한 장을 무늬로 (한 번만 만든다) */
 function frame(id, name) {
@@ -250,6 +259,119 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
       }, end() { } };
     },
   };
+  // ---------------------------------------------------------------- 바닷가의 볼거리
+  Object.assign(MAKE, {
+    dolphin() {
+      const pod = Array.from({ length: 4 }, (_, i) => ({ b: board({ order: 2 }), lag: i * 1.55 + rnd(-0.3, 0.3), z: -12.7 + (i % 3) * 0.55, up: rnd(1.25, 1.75), n: -1, out: false })), v = 1.75, T = 2.5, AIR = 1.05, life = 15;
+      let last = [250, 160];
+      return { life, shot: 4.6, focus: () => [last[0], last[1], 1], update(t) {
+        for (const [i, d] of pod.entries()) {
+          const q = t - d.lag, turn = Math.floor(q / T), k = (q - turn * T) / AIR, x = -11.5 + v * q;
+          if (q < 0 || k >= 1 || x > 3.4) { if (d.out) { d.out = false; splash(x, d.z, 0.5); if (i < 2) sound.plop(0.2); } d.b.hide(); continue; }
+          if (d.n !== turn) { d.n = turn; d.out = true; splash(x, d.z, 0.4); }
+          const p = stand(d.b, 'dolphin', k < 0.18 ? 'up' : k < 0.38 ? 'rise' : k < 0.6 ? 'top' : k < 0.82 ? 'fall' : 'dive', x, d.up * Math.sin(k * Math.PI) - 0.12, d.z);
+          if (i === 1) last = [p[0] + 6, p[1] + 14];
+          lit(d.b, { floor: 0.1 });
+        }
+      }, end() { for (const d of pod) d.b.hide(); } };
+    },
+    turtle() {
+      const f = { sp: TURTLE, len: 46, x: 12, z: 3.4, d: 0.35, head: Math.PI, swim: 0, bend: 0, fade: 0, up: false, hidden: false }, A = [11.4, 3.9], B = [4.5, -1.8], C = [-7.6, 1.9], life = 42;
+      const at = (k) => { const q = 1 - k; return [q * q * A[0] + 2 * q * k * B[0] + k * k * C[0], q * q * A[1] + 2 * q * k * B[1] + k * k * C[1]]; };
+      let breath = 0;
+      return { life, fish: [f], shot: 16, focus: () => { const [px, py] = project(f.x, 0, f.z); return [px, py, 2]; }, update(t, dt) {
+        const k = clamp(t / life, 0, 1), [x, z] = at(k), [x2, z2] = at(Math.min(1, k + 0.01)), rest = Math.sin(t * 0.42) > 0.86;                            // 가끔 물 위로 고개를 내밀고 숨을 쉰다
+        f.head = Math.atan2(z2 - z, x2 - x) + Math.sin(t * 0.5) * 0.12;
+        f.x = x; f.z = z + Math.sin(t * 0.37) * 0.25;
+        f.swim += dt * (rest ? 1.6 : 4.2);
+        f.up = rest;
+        f.d = rest ? 0 : 0.45;
+        f.fade = clamp(Math.min(t / 3, (life - t) / 3), 0, 1);
+        if (rest && (breath -= dt) < 0) { breath = 1.1; ripple(f.x - 0.9, f.z, 0.6); }
+      }, end() { } };
+    },
+    whale() {
+      const b = board({ order: 3 }), z = -15.6, x0 = rnd(-8.5, -3.5), v = 0.3, life = 25;
+      let last = [200, 140], spout = -9;
+      return { life, shot: 9.6, focus: () => [last[0], last[1] - 6, 1], update(t) {
+        const q = t % 13.5, x = x0 + v * t + (t > 13.5 ? 1.4 : 0);
+        this_.time2 = q;
+        if (t > 23) return b.hide();
+        const pose = q < 0.7 ? 'back1' : q < 4.6 ? 'back2' : q < 5.6 ? 'back3' : q < 7.6 ? '' : q < 7.95 ? 'tail1' : q < 8.4 ? 'tail2' : q < 10.6 ? 'tail3' : q < 11.1 ? 'tail4' : q < 11.4 ? 'tail2' : q < 11.8 ? 'tail1' : '';
+        if (q > 1.2 && spout < 0) { spout = 0; sound.blow(); }
+        if (q > 5.6) spout = -9;
+        if (spout >= 0) this_.spout = [x + 0.55, z, q - 1.2]; else this_.spout = null;
+        if (!pose) return b.hide();
+        last = stand(b, 'whale', pose, x + (pose.startsWith('tail') ? -0.4 : 0), 0, z);
+        lit(b, { floor: 0.08 });
+      }, over(g, bright) {
+        const s = this_.spout;
+        if (!s || s[2] < 0 || s[2] > 2.6) return;
+        const [px, py] = project(s[0], 0.36, s[1]), k = s[2] / 2.6;
+        for (let i = 0; i < 46; i++) { const a = (i / 46 - 0.5) * 1.1, r = 15 * Math.min(1, k * 2.6) * (0.35 + 0.65 * ((i * 7.31) % 1)), fall = 9 * k * k * ((i * 3.7) % 1); g.globalAlpha = bright * (1 - k) * 0.9; g.fillStyle = i % 3 ? '#ffffff' : '#d8ecf6'; g.fillRect(Math.round(px + Math.sin(a) * r * (0.5 + k)), Math.round(py - Math.cos(a) * r + fall), 1, 1); }
+        g.globalAlpha = 1;
+      }, end() { this_.spout = null; b.hide(); } };
+    },
+    hermit() {
+      const b = board({ order: 6 }), life = 46, x0 = 0.9, dir = -1;
+      let x = x0, last = [360, 340], hide = 0, wait = rnd(5, 9);
+      return { life, shot: 9, focus: () => [last[0], last[1] - 4, 3], update(t, dt) {
+        if (hide > 0) hide -= dt; else { x += dir * 0.17 * dt * (Math.sin(t * 1.3) > -0.4 ? 1 : 0); if ((wait -= dt) < 0) { wait = rnd(8, 14); hide = rnd(1.6, 2.6); } }      // 가다가 멈칫하고, 가끔 껍데기 속으로 숨는다
+        const z = shoreAt(x) + 0.62 + Math.sin(t * 0.21) * 0.12, still = Math.sin(t * 1.3) <= -0.4;
+        last = stand(b, 'hermit', hide > 0 ? 'hide' : still ? 'walk1' : Math.floor(t * 5) & 1 ? 'walk1' : 'walk2', x, Math.max(0.03, height(x, z)) - 0.02, z, true);
+        b.u.uAlpha.value = Math.min(1, t * 1.5, (life - t) * 1.5);
+        lit(b, { floor: 0.14 });
+      }, end: b.hide };
+    },
+    pelican() {
+      const b = board({ order: 6 }), [X, Y, Z] = lampPos, A = [X + 12, Y + 5.2, Z - 4], T1 = 3.2, life = 27, T6 = life - 3, mixV = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k);
+      let last = LAMP();
+      return { life, shot: 7, near: true, focus: () => [last[0] + 3, last[1] - 2, 3], update(t) {
+        const flap = Math.floor(t * 4.2) & 1 ? 'fly1' : 'fly2';
+        if (t < T1) { const k = ease(t / T1), p = mixV(A, [X, Y + 0.3, Z], k); p[1] -= Math.sin(k * Math.PI) * 1.2; stand(b, 'pelican', flap, ...p, true); }
+        else if (t < T6) { const q = t - T1, gulp = q % 7.5 > 6.1; last = stand(b, 'pelican', gulp ? 'gulp' : 'perch', X, Y, Z, Math.floor(q / 9) % 2 === 1); }
+        else { const k = (t - T6) / (life - T6), p = mixV([X, Y + 0.3, Z], [X + 11, Y + 6, Z - 6], k * k); stand(b, 'pelican', flap, ...p, false); }
+        lit(b, { floor: 0.1 });
+      }, end: b.hide };
+    },
+    fireworks() {
+      const s = skyBoard(-14.9, 0, 200), life = 30, bits = [], TONE = [['#ffd45e', '#fff3b8', '#ff9a3c'], ['#ff6f8f', '#ffd0dc', '#ff4a6a'], ['#6fd0ff', '#e0f6ff', '#3f9cf0'], ['#9ff08a', '#f0ffe0', '#5fcf5a'], ['#d8a0ff', '#f6e8ff', '#a86af0'], ['#ffffff', '#ffe9b0', '#ffc85e']];
+      let next = 0.4, shells = [], n = 0, best = [250, 70];
+      const burst = (x, y, big) => { const c = TONE[Math.floor(Math.random() * TONE.length)], kind = Math.random(), m = Math.round((kind < 0.3 ? 64 : 120) * big); best = [x, y + 14]; for (let i = 0; i < m; i++) { const a = rnd(0, TAU), sp = kind < 0.3 ? 54 * big * (0.95 + 0.1 * Math.random()) : 64 * big * Math.sqrt(Math.random()); bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.92, t: 0, life: rnd(1.1, 1.9) * (kind > 0.75 ? 1.35 : 1), c: c[Math.floor(Math.random() * 3)], wil: kind > 0.75 }); } sound.pop(0.5 + 0.5 * big); };
+      return { life, shot: 7.2, focus: () => [clamp(best[0], 110, 530), clamp(best[1], 60, 130), 1], update(t, dt) {
+        if ((next -= dt) < 0 && t < life - 3.5) { const last = t > life - 8; next = last ? rnd(0.25, 0.5) : n % 4 === 3 ? rnd(0.3, 0.5) : rnd(1.1, 2.4); n++; const x = rnd(110, 330); shells.push({ x, y: 150, to: rnd(34, 84), vx: rnd(-6, 6), big: rnd(0.75, 1.2) }); }
+        s.begin();
+        shells = shells.filter((q) => { q.y -= (q.y - q.to + 14) * 2.1 * dt; q.x += q.vx * dt; if (q.y < q.to + 6) { burst(Math.round(q.x), Math.round(q.y), q.big); return false; } s.g.fillStyle = '#ffe9b0'; s.g.fillRect(Math.round(q.x), Math.round(q.y), 1, 2); s.g.fillStyle = 'rgba(255,190,110,.5)'; s.g.fillRect(Math.round(q.x), Math.round(q.y) + 2, 1, 4); return true; });
+        for (let i = bits.length - 1; i >= 0; i--) {
+          const q = bits[i], k = (q.t += dt) / q.life;
+          if (k >= 1) { bits.splice(i, 1); continue; }
+          q.vx *= 1 - dt * 1.5; q.vy = q.vy * (1 - dt * 1.5) + (q.wil ? 17 : 11) * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+          if (k > 0.6 && Math.sin(q.t * 40 + i) > 0.2) continue;                      // 스러지며 깜박인다
+          s.g.globalAlpha = Math.min(1, (1 - k) * 1.8); s.g.fillStyle = q.c; s.g.fillRect(Math.round(q.x), Math.round(q.y), 1, 1);
+          if (k < 0.55) { s.g.globalAlpha *= 0.45; s.g.fillRect(Math.round(q.x - q.vx * 0.05), Math.round(q.y - q.vy * 0.05), 1, 1); }
+        }
+        s.g.globalAlpha = 1;
+        s.end();
+        s.b.u.uLight.value.setRGB(1, 1, 1);
+        s.b.u.uExp.value = 0.8;
+      }, end: s.free };
+    },
+    glowsea() {
+      const life = 62, pts = Array.from({ length: 130 }, () => { const x = rnd(-12, 12.6); return { x, v: rnd(0, 1) ** 1.6 * 2.6, p: rnd(0, 40), s: rnd(0.5, 1.4) }; });
+      return { life, shot: 17, tide: 0, focus: () => [330, 320, 1], update(t) { this.tide = ease(t / 8) * ease((life - t) / 9) * ease((env.night - 0.5) / 0.4); }, over(g) {
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        for (const q of pts) { // 물가에서 반짝이는 작은 것들
+          const a = Math.max(0, Math.sin(this_.time * q.s + q.p)) ** 6 * cur.tide, z = shoreAt(q.x) - 0.15 - q.v;
+          if (a < 0.05 || depthAt(q.x, z) < 0.01) continue;
+          const [px, py] = project(q.x + Math.sin(this_.time * 0.3 + q.p) * 0.1, 0, z).map(Math.round);
+          g.globalAlpha = a; g.fillStyle = '#7ff4ff'; g.fillRect(px, py, 1, 1);
+          g.globalAlpha = a * 0.4; g.fillStyle = '#2fb4ff'; g.fillRect(px - 1, py, 3, 1); g.fillRect(px, py - 1, 1, 3);
+        }
+        g.restore();
+      }, end() { } };
+    },
+  });
   /** 바람이 불어 잎이나 꽃잎이 한꺼번에 날린다 */
   const gust = (life) => ({ life, shot: 8.5, focus: () => [300, 170, 1], gust: 0, update(t) { this.gust = ease(t / 3) * ease((life - t) / 5); env.cur.wind = Math.max(env.cur.wind, 0.95 * this.gust); }, end() { } });
   const this_ = { t: 0, time: 0, c: null };
@@ -269,7 +391,7 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
       flies.amount = ease(flies.t / 7) * ease((flies.life - flies.t) / 9) * ease((env.night - 0.45) / 0.35) * (1 - Math.min(1, env.cur.rain * 2)) * (1 - env.cur.snow);
       if (!flies.taken && flies.t > 16 && flies.amount > 0.8) { flies.taken = true; const [x, y] = project(DOCK.x + 1.6, 1, DOCK.z - 1); onShot('firefly', [x, y - 8, 1]); }
       if (flies.t >= flies.life) { Object.assign(flies, { life: 0, amount: 0, list: [], wait: rnd(110, 320) }); }
-    } else if (NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
+    } else if (place() !== 'beach' && NIGHT(env) && DRY(env) && env.cur.fog < 0.6 && (flies.wait -= dt) < 0) hatch();
   }
   /** 불빛 하나의 그림: 가운데는 밝고 둘레는 은은하다 (한 번만 만든다) */
   const bulbs = {};
@@ -308,6 +430,8 @@ export function createSights({ env, geo, boards, lampAt, ripple, splash, sound }
     get now() { return cur?.id || null; },
     get fish() { return cur?.fish || null; },
     get gust() { return cur?.gust || 0; },
+    /** 파도가 푸르게 빛나는 정도 */
+    get tide() { return cur?.tide || 0; },
     /** 반딧불이가 나온 정도 */
     get glow() { return flies.amount; },
     /** 고양이가 바라볼 것이 가까이 있는가 */

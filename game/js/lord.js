@@ -9,6 +9,8 @@ export const LORDS = [
     traces: [['끊어진 줄', '밧줄만큼 굵은데 단번에 끊겼어요'], ['펴진 바늘', '쇠바늘이 엿가락처럼 펴졌어요'], ['찢어진 통발', '안에서 찢고 나갔어요'], ['이빨 자국 난 노', '한입에 이만큼이에요'], ['하얀 수염', '팔 길이보다 긴 수염이에요'], ['빛바랜 사진', '할아버지의 할아버지 때도 이만했대요']] },
   { id: 'mir', at: 'valley', name: '미르', title: '계곡의 주인', size: [178, 246], gift: 'dragon', note: '폭포를 오르면 용이 된다는 잉어예요',
     traces: [['금가루 묻은 돌', '금빛 몸을 비비고 갔어요'], ['손바닥만 한 비늘', '물에 담그면 푸르게 빛나요'], ['부러진 낚싯대', '줄이 끝까지 풀려 나갔어요'], ['긁힌 바위', '폭포를 오르려다 남긴 자국 같아요'], ['오래된 그림 조각', '폭포를 오른 잉어는 용이 된대요'], ['푸른 구슬', '귀를 대면 물소리가 들려요']] },
+  { id: 'neoul', at: 'beach', name: '너울', title: '바다의 주인', size: [312, 468], hat: 'captain', note: '큰 물결을 몰고 다니는 늙은 청새치예요',
+    traces: [['따개비 앉은 작살', '아주 오래전에 던진 것 같아요'], ['구멍 난 구명튜브', '뾰족한 것이 한 번에 뚫고 갔어요'], ['찢어진 돛', '솟구치면서 베고 지나갔대요'], ['부러진 부리 끝', '단단하기가 쇠 같아요'], ['병에 든 편지', '여든네 날째 그 녀석을 기다린대요'], ['낡은 항해 일지', '큰 물결이 이는 밤엔 푸른 등이 보인대요']] },
 ];
 export const lordById = Object.fromEntries(LORDS.map((l) => [l.id, l])), lordOf = (place) => LORDS.find((l) => l.at === place);
 export const TRACES = 6, TIRED = 3;
@@ -38,9 +40,12 @@ export function lordAway(S, seconds) {
 /** 마침내 잡았다 */
 export function winLord(save, lord) {
   const S = save.lord[lord.id], first = !S.n, [lo, hi] = lord.size, cm = Math.round(Math.min(hi, first ? rnd(lo, lo + (hi - lo) * 0.3) : S.best + rnd(-6, 13)) * 10) / 10, isBest = cm > S.best, coins = first ? 30 : 10, lines = [];
-  if (first) { S.day = Date.now(); save.koi.gift[lord.gift] = 1; save.koi.sure = lord.gift; }
+  if (first) S.day = Date.now();
+  if (first && lord.gift) { save.koi.gift[lord.gift] = 1; save.koi.sure = lord.gift; }
+  if (first && lord.hat) { save.own[lord.hat] = 1; lines.push('선장 모자를 건져 올렸어요'); }
   if (first && lord.at === 'lake' && !save.own.valley) { save.own.valley = 1; lines.push('산골 계곡으로 가는 길을 알려 주었어요'); }
-  if (first) lines.push(save.own.yard ? `다음 알에서 ${lord.gift === 'gem' ? '보석비늘' : '용비늘'}이 태어나요` : `마당 연못에 ${lord.gift === 'gem' ? '보석비늘' : '용비늘'} 무늬가 열렸어요`);
+  if (first && lord.at === 'valley' && !save.own.beach) { save.own.beach = 1; lines.push('야자수 해변으로 가는 길을 알려 주었어요'); }
+  if (first && lord.gift) lines.push(save.own.yard ? `다음 알에서 ${lord.gift === 'gem' ? '보석비늘' : '용비늘'}이 태어나요` : `마당 연못에 ${lord.gift === 'gem' ? '보석비늘' : '용비늘'} 무늬가 열렸어요`);
   lines.push('어탁을 뜨고 다시 놓아주었어요');
   Object.assign(S, { n: S.n + 1, last: cm, best: Math.max(S.best, cm), hp: 100, wait: 0 });
   save.coins += coins;

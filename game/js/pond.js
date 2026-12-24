@@ -36,6 +36,7 @@ uniform vec3 uPdAmb;
 uniform vec3 uPdSun;
 uniform vec3 uPdNet;
 uniform float uPdNetT;
+uniform float uPdShine;     // 먼 물에 하늘과 산이 비치는 정도
 uniform int uPdLamps;
 uniform vec4 uPdLamp[${LAMPS}];
 uniform vec3 uPdGlow[${LAMPS}];
@@ -123,7 +124,7 @@ export function createPond() {
   bed.minFilter = bed.magFilter = THREE.NearestFilter;
   bed.generateMipmaps = bed.flipY = false;
   const U = {
-    uBed: { value: bed }, uLife: { value: life }, uPdAmb: { value: new THREE.Vector3() }, uPdSun: { value: new THREE.Vector3() }, uPdNet: { value: new THREE.Vector3() }, uPdNetT: { value: 0 },
+    uBed: { value: bed }, uLife: { value: life }, uPdAmb: { value: new THREE.Vector3() }, uPdSun: { value: new THREE.Vector3() }, uPdNet: { value: new THREE.Vector3() }, uPdNetT: { value: 0 }, uPdShine: { value: 0.42 },
     uPdLamps: { value: 0 }, uPdLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uPdGlow: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
   };
 
@@ -204,6 +205,7 @@ export function createPond() {
     render({ t, env, fish, extra = null, giant = null }) {
       const hr = env.hour, night = env.night, clouds = env.cur.clouds;
       const dusk = Math.max(0, 1 - Math.abs(hr - 18.6) / 1.5, 1 - Math.abs(hr - 6.1) / 1.2), dim = 1 - clouds * 0.3;
+      U.uPdShine.value = look().shine ? look().shine + 0.1 * dusk * (1 - night) : 0.42;      // 바다는 노을 때 하늘빛을 더 머금는다
       three(amb, 'amb', dusk, night);
       three(sunC, 'sunC', dusk, night);
       U.uPdAmb.value.set(amb[0] * dim + BOUNCE[0], amb[1] * dim + BOUNCE[1], amb[2] * dim + BOUNCE[2]);

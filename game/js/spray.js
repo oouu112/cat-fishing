@@ -43,7 +43,7 @@ export function createSpray(W, H) {
     /** 흩날리는 잎의 색을 바꾼다: 호수는 단풍, 계곡은 꽃잎. trees 가 있으면 잎이 그 나무들에서만 떨어진다: { crowns [[x, y, 반지름]], under(x, y) 물 1 땅 0 벼랑 너머 -1, lip(x) 폭포가 시작되는 높이나 null } */
     season(t, trees = null) { tones = t; grove = trees; petals.length = 0; leaves.forEach((l, i) => { l.c = tones[i % tones.length]; }); },
     /** 바람에 잎이 한꺼번에 날린다. k 0~1 */
-    gust(k, dt) { for (let n = k * 120 * dt; n > 0; n--) if (Math.random() < n) flurry.push({ x: rnd(-60, W * 0.75), y: rnd(-20, H * 0.45), p: rnd(0, 6), v: rnd(16, 40), s: rnd(46, 118), c: tones[Math.floor(rnd(0, tones.length))], big: Math.random() < 0.45, land: rnd(170, H + 10) }); },
+    gust(k, dt) { if (tones.length) for (let n = k * 120 * dt; n > 0; n--) if (Math.random() < n) flurry.push({ x: rnd(-60, W * 0.75), y: rnd(-20, H * 0.45), p: rnd(0, 6), v: rnd(16, 40), s: rnd(46, 118), c: tones[Math.floor(rnd(0, tones.length))], big: Math.random() < 0.45, land: rnd(170, H + 10) }); },
     /** 물이 튄다: 왕관처럼 퍼지는 방울 + 곧게 솟는 물기둥 + 낮게 깔리는 물안개 */
     splash(x, y, power = 0.6) {
       const n = Math.round(35 + power * 130);
@@ -77,7 +77,7 @@ export function createSpray(W, H) {
       const day = env.daylight, light = 0.4 + 0.6 * day, dry = Math.max(0, 1 - env.cur.rain * 2 - env.cur.snow * 2);
       const px = (x, y, c, a) => { if (a <= 0.02) return; g.globalAlpha = Math.min(1, a); g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
       for (const m of motes) px(m.x, m.y, '#fff2c4', dry * day * 0.55 * Math.max(0, Math.sin(m.p * 1.3)) ** 2);
-      if (!grove) for (const l of leaves) { px(l.x, l.y, l.c, light); if (Math.sin(l.p * 5) > 0) px(l.x + 1, l.y, l.c, light * 0.8); }
+      if (!grove && tones.length) for (const l of leaves) { px(l.x, l.y, l.c, light); if (Math.sin(l.p * 5) > 0) px(l.x + 1, l.y, l.c, light * 0.8); }
       for (const l of petals) { // 팔랑이며 돌아서 넓게도 좁게도 보인다
         const q = l.on === 1 ? 0.6 : Math.sin(l.p * 2.3 + l.w), a = light * Math.min(1, l.t * 3, l.life - l.t);
         px(l.x, l.y, l.c, a);
