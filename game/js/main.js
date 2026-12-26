@@ -179,8 +179,9 @@ const ui = createUi({
   onFloat() { wake(); widget.press(); },
   onArm() { widget.arm(); },
   onToast(pic, title, sub) { widget.tell(pic, title, sub); },
-  /** 단추와 알림이 얼마나 진한가 (0.2 ~ 1). keepIt 이면 저장까지 */
-  onTint(v, keepIt) { save.tint = v; tinted(); if (keepIt) store(); },
+  /** 투명도 막대가 지금 바꾸는 것과 그 값 (0.2 ~ 1): 비치는 위젯으로 작게 떠 있으면 위젯 전체, 아니면 화면 위의 단추와 알림 */
+  tintOf: () => (widget.see === null ? ['단추와 알림 투명도', save.tint] : ['위젯 전체 투명도', widget.see]),
+  onTint(v, keepIt) { if (widget.see !== null) return widget.fade(v, keepIt); save.tint = v; tinted(); if (keepIt) store(); },
   onWidth() { if (widget.handy && !widget.mini) fit(); },
   onOpen() { G.down = false; G.released = false; stale = 3; wake(); },
   /** 상점이나 집에서 무언가 바뀌었다 */

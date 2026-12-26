@@ -1,7 +1,7 @@
 // 위젯: 게임을 화면 구석에 작게 띄워 두고 다른 일을 한다. 어디에서 켰느냐에 따라 길이 셋이다.
 //  떠 있는 창 홈페이지(깃허브에 올린 주소)나 위젯 파일(takeout.js)을 크롬이나 엣지로 바로 연 것. 늘 맨 위에 떠 있는 창을 열고 그 안에서 게임을 돌린다. 작은 채로도 눌러서 낚을 수 있다.
 //  영상     링크로 연 게임. 다른 사이트 안에 들어 있어서 창은 못 열고, 화면 속 화면(PiP)으로 풍경을 비추기만 한다. 그것마저 막힌 화면이면 하던 기록을 들고 홈페이지로 건너가게 한다.
-//  앱       Claude 데스크톱 앱에서 "앱으로 설치" 한 창. 테두리 없는 작은 창이 늘 맨 위에 떠 있고, 누르면 커졌다가 다른 곳을 누르면 도로 작아진다.
+//  앱       Claude 데스크톱 앱에서 "앱으로 설치" 한 창. 테두리 없는 작은 창이 늘 맨 위에 떠 있고, 누르면 커졌다가 다른 곳을 누르면 도로 작아진다. 창이 비칠 수 있어서 위젯 전체의 투명도를 조절한다.
 import { own, packed } from './files.js';
 import { adopt, brief, gather, parse, settled, squeeze, undo } from './records.js';
 import { prepare } from './takeout.js';
@@ -9,12 +9,13 @@ import { prepare } from './takeout.js';
 const KEY = 'cat-fishing.widget', WIDTHS = [320, 480, 640], WIDE = 700;         // 창이 이보다 좁으면 단추를 숨긴 작은 모습
 const HOME = 'https://oouu112.github.io/cat-fishing/', PAPER = '고양이와 낚시 위젯.html';
 /** 떠 있는 창의 모양. 값이 달라지면 창이 다시 만들어지므로 늘 같은 것을 넘긴다. 크기와 자리는 place 로만 바꾼다 */
-const STYLE = { frame: false, alwaysOnTop: true, dragHeight: 0, resizable: false, maximizable: false, fullscreenable: false, hasShadow: true, roundedCorners: true, backgroundColor: '#10202a', minWidth: 240, minHeight: 135 };
+const STYLE = { frame: false, transparent: true, alwaysOnTop: true, dragHeight: 0, resizable: false, maximizable: false, fullscreenable: false, hasShadow: false, minWidth: 240, minHeight: 135 };
+const SOLID = { frame: false, alwaysOnTop: true, dragHeight: 0, resizable: false, maximizable: false, fullscreenable: false, hasShadow: true, roundedCorners: true, backgroundColor: '#10202a', minWidth: 240, minHeight: 135 };      // 비치는 창을 못 만드는 앱에서
 const quiet = () => {}, isNum = Number.isFinite;
 
 function remember() {
-  const m = { size: 1, at: null, tries: [], told: 0 };
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && typeof o === 'object') { if (WIDTHS[o.size]) m.size = o.size; if (o.told) m.told = 1; if (isNum(o.at?.x) && isNum(o.at?.y)) m.at = { x: o.at.x, y: o.at.y }; if (Array.isArray(o.tries)) m.tries = o.tries.filter(isNum).slice(-4); } } catch { /* 기억이 없으면 처음 모습대로 */ }
+  const m = { size: 1, at: null, tries: [], told: 0, see: 0.8, solid: 0 };
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && typeof o === 'object') { if (WIDTHS[o.size]) m.size = o.size; if (o.told) m.told = 1; if (o.solid) m.solid = 1; if (o.see >= 0.2 && o.see <= 1) m.see = o.see; if (isNum(o.at?.x) && isNum(o.at?.y)) m.at = { x: o.at.x, y: o.at.y }; if (Array.isArray(o.tries)) m.tries = o.tries.filter(isNum).slice(-4); } } catch { /* 기억이 없으면 처음 모습대로 */ }
   return m;
 }
 
@@ -26,7 +27,7 @@ function remember() {
 export function createWidget({ stage, icon, sketch, change, tick, say, tint, sound, keep: store, doze }) {
   const mem = remember(), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* 다음에 처음 자리에서 뜬다 */ } };
   const fresh = !gather().keys['cat-fishing.v1'];                                // 여기서 처음 켜는가
-  let desk = null, install = null, state = '', mini = false, floating = false;
+  let desk = null, install = null, state = '', mini = false, floating = false, glass = false;
   const nest = own && window !== window.parent && location.hash === '#widget', host = own && !nest && window === window.top && 'documentPictureInPicture' in window;      // 떠 있는 창 속의 게임인가, 그 창을 띄울 수 있는 화면인가
 
   // ---------------------------------------------------------------- 쪽지: 화면 아래에 묻거나 알려 준다
@@ -66,6 +67,8 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
   grip.title = '잡고 옮기기';
 
   const show = (small) => { mini = small; document.body.classList.toggle('mini', small); document.body.classList.toggle('float', floating && !small); listen(); change(); };
+  /** 풍경을 얼마나 비치게 할지. 단추와 막대는 풍경 밖에 있어서 늘 또렷하다 */
+  const fade = () => document.documentElement.style.setProperty('--see', mem.see);
   /** 창이 화면의 어느 구석에 가까운가. 크기가 바뀌어도 그 구석은 그대로 있다 */
   async function corner() {
     const b = await desk.window.getBounds(), x = b.x + b.width / 2 - (screen.availLeft || 0), y = b.y + b.height / 2 - (screen.availTop || 0);
@@ -116,20 +119,23 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
   /** 떠 있는 창으로 바꾼다. 모양이 바뀌면 창이 다시 만들어지면서 게임이 다시 켜지고, 그때 이어서 자리를 잡는다 */
   async function float() {
     const now = (await desk.window.getOptions().catch(() => null))?.applied;
-    if (!(now?.frame === false && now?.alwaysOnTop)) {
+    if (!(now?.frame === false && now?.alwaysOnTop && (mem.solid || now?.transparent))) {
       const t = Date.now();
       if (mem.tries.filter((v) => t - v < 40000).length > 2) return say('작은 창으로 바꾸지 못했어요', '앱을 껐다가 다시 켜 주세요');      // 끝없이 다시 켜지는 일을 막는다
       mem.tries = [...mem.tries, t].slice(-4);
       keep();
-      const r = await desk.window.setOptions(STYLE);
+      const r = await desk.window.setOptions(mem.solid ? SOLID : STYLE).catch((e) => { if (mem.solid || /^EPERM/.test(e?.message)) throw e; mem.solid = 1; keep(); return desk.window.setOptions(SOLID); });
       if (r.reloading) return;
       if (r.applied === 'next_open') return say('다음에 켤 때 작은 창으로 떠요', '앱을 껐다가 다시 켜 주세요');
     }
     floating = true;
+    glass = !mem.solid;
+    document.documentElement.classList.toggle('glass', glass);
+    fade();
     await settle().catch(() => addEventListener('focus', () => settle().catch(quiet), { once: true }));      // 창이 내려가 있으면 다시 올라왔을 때 자리를 잡는다
   }
   /** 앱으로 처음 켰을 때 한 번 묻는다 */
-  const invite = () => note('화면 구석에 작게 띄워 둘까요?', '', [['띄우기', () => ask().catch(quiet)], ['나중에', shut, 'no']]);
+  const invite = () => note('화면 구석에 작게 띄워 둘까요?', ['뒤가 비치게 투명도를 조절할 수 있어요.', fresh && '다른 곳에서 하던 기록은 Ctrl+V로 옮겨 올 수 있어요.'], [['띄우기', () => ask().catch(quiet)], ['나중에', shut, 'no']]);
   async function ask() {
     shut();
     const got = await desk.permissions.request(['overlay']).then((m) => m.overlay, () => 'prompt');
@@ -284,21 +290,36 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
     g.restore();
   }
 
+  // ---------------------------------------------------------------- 앱으로 설치하기
+  /** 누른 바로 그때 불러야 한다 */
+  const setup = () => { shut(); return install.request().then((s) => { if (s === 'installed') say('앱으로 설치하고 있어요', '끝나면 새로 생긴 고양이와 낚시 위젯 앱을 열어 주세요'); else if (s !== 'cancelled') say('지금은 설치할 수 없어요', '잠시 뒤에 다시 눌러 주세요'); }, quiet); };
+  /** 설치할 수 없는 화면(브라우저, 휴대폰)에서 열었다 */
+  function guide() { if (!state) note('비치는 위젯은 Claude 데스크톱 앱에서 설치해요', ['PC의 Claude 앱에서 이 화면을 열면 설치 단추가 나와요.', '그냥 게임만 하려면 홈페이지에서 하세요.'], [['홈페이지 열기', HOME], ['닫기', shut, 'no']]); }
+
   // ---------------------------------------------------------------- 어디에서 켜졌는지 알아보기
   if (nest) settleNest();
   else if (!own) (async () => {
-    const all = await Promise.resolve(window.claude?.use?.('desktop')).catch(() => null);
+    const lost = setTimeout(guide, 9000), all = await Promise.resolve(window.claude?.use?.('desktop')).catch(() => null);
+    clearTimeout(lost);
     install = all?.install || null;
     if (all?.window) {
       desk = all;
-      stage.append(bar, grip);
+      document.body.append(bar, document.getElementById('tint'));                    // 비치는 풍경 밖에 두어야 단추와 투명도 막대가 또렷하다
+      stage.append(grip);
       sketch().then((png) => desk.app.dock.setIcon(png)).catch(quiet);
       state = 'app';
       change();
       let may = '';
       for (let i = 0; i < 8 && !['granted', 'prompt', 'denied'].includes(may); i++) { if (i) await new Promise((r) => setTimeout(r, 1000)); may = await desk.permissions.state('overlay').catch(() => ''); }      // 앱이 막 켜질 때는 아직 모른다고 할 수 있다
       if (may === 'granted') await float().catch(quiet); else if (may !== 'denied') invite();      // 지난번에 허락했으면 켜자마자 작은 창으로, 거절했으면 조르지 않는다
-    } else if (install) { const s = await install.state().catch(() => ''); if (s === 'available' || (s === 'installed' && install.open)) { state = s; change(); } }
+    } else {
+      const s = await Promise.resolve(install?.state()).catch(() => '');
+      if (!(s === 'available' || (s === 'installed' && install.open))) return guide();
+      state = s;
+      change();
+      if (s === 'available') note('비치는 위젯으로 설치할까요?', '바탕화면 구석에 늘 떠 있고, 투명도를 조절할 수 있어요.', [['위젯 설치', setup], ['나중에', shut, 'no']]);
+      else note('위젯이 설치되어 있어요', '', [['위젯 열기', () => { shut(); install.open().catch(quiet); }], ['여기서 하기', shut, 'no']]);
+    }
   })().catch(quiet);
 
   return {
@@ -310,6 +331,9 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
     /** 작은 모습으로 떠 있는가: 이때는 저절로 낚는다 */
     get small() { return mini || pip.on; },
     get mini() { return mini; },
+    /** 위젯 전체가 얼마나 진한가 (0.2 ~ 1). 비치는 창으로 작게 떠 있을 때가 아니면 null */
+    get see() { return glass && mini ? mem.see : null; },
+    fade(v, keepIt) { mem.see = v; fade(); if (keepIt) keep(); },
     /** 작은 채로도 눌러서 낚을 수 있는가 */
     get handy() { return nest; },
     /** 앱인데 아직 작은 창을 허락받지 않았는가 */
@@ -334,7 +358,7 @@ export function createWidget({ stage, icon, sketch, change, tick, say, tint, sou
       if (nest) return stretch(WIDTHS[mem.size]);
       if (host) return launch();
       if (state === 'app') return (floating ? shrink() : ask()).catch(quiet);
-      if (state === 'available') return install.request().then((s) => { if (s === 'installed') say('앱으로 설치하고 있어요', '끝나면 고양이와 낚시 앱을 열어 주세요'); else if (s !== 'cancelled') say('지금은 설치할 수 없어요', '잠시 뒤에 다시 눌러 주세요'); }, quiet);
+      if (state === 'available') return setup();
       if (state === 'installed') return install.open().catch(quiet);
       return pop();
     },

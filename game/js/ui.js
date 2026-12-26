@@ -168,7 +168,7 @@ function snapshot(url, maxW, maxH, thumb = false) {
 }
 const PHASE_NAME = { dawn: '새벽', day: '낮', dusk: '노을', night: '밤' };
 
-export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, onChange, onTrip, onBasket, onDev, onHatch, onReplay, onFloat, onArm, onToast, onTint, onWidth, speed, sound }) {
+export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, onChange, onTrip, onBasket, onDev, onHatch, onReplay, onFloat, onArm, onToast, onTint, tintOf, onWidth, speed, sound }) {
   const $ = (id) => document.getElementById(id);
   const hud = $('hud'), card = $('card'), hint = $('hint'), purse = $('purse'), tools = $('tools'), pail = $('pail'), haul = $('haul'), toasts = $('toasts'), panels = { book: $('book'), shop: $('shop'), home: $('home'), trip: $('trip'), dev: $('dev') };
   const btn = (label, fn, name) => {
@@ -192,11 +192,10 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
   bFloat.hidden = true;
   bFloat.addEventListener('pointerenter', onArm);
   // 투명도: 막대를 끄는 동안 바로 달라지는 것이 보인다. 한동안 두면 저절로 닫힌다
-  const tintBox = $('tint'), slide = el('input');
+  const tintBox = $('tint'), slide = el('input'), tintWord = el('p');
   let tintT = 0;
   Object.assign(slide, { type: 'range', min: 20, max: 100, step: 5 });
-  slide.setAttribute('aria-label', '단추와 알림의 투명도');
-  tintBox.append(el('p', '', '단추와 알림 투명도'), slide, el('div', '', el('span', '', '연하게'), el('span', '', '진하게')));
+  tintBox.append(tintWord, slide, el('div', '', el('span', '', '연하게'), el('span', '', '진하게')));
   const lingerTint = () => { clearTimeout(tintT); tintT = setTimeout(() => ui.tint(false), 7000); };
   slide.addEventListener('input', () => { onTint(slide.value / 100, false); lingerTint(); });
   slide.addEventListener('change', () => onTint(slide.value / 100, true));
@@ -556,7 +555,7 @@ export function createUi({ save, onPhase, onWeather, onAuto, onSound, onOpen, on
       if (now !== 'book') ui.open('book'); else drawBook();
     },
     /** 투명도 막대를 열거나 닫는다 */
-    tint(open = tintBox.hidden) { clearTimeout(tintT); tintBox.hidden = !open; if (open) { slide.value = Math.round(save.tint * 100); lingerTint(); } },
+    tint(open = tintBox.hidden) { clearTimeout(tintT); tintBox.hidden = !open; if (open) { const [word, v] = tintOf(); tintWord.textContent = word; slide.setAttribute('aria-label', word); slide.value = Math.round(v * 100); lingerTint(); } },
     /** 겹쳐 연 것까지 모두 닫는다 */
     close() { under = null; if (now) ui.open(null); },
     toggleBook(open = now !== 'book') { if (open !== (now === 'book')) ui.open('book'); },

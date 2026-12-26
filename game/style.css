@@ -317,7 +317,7 @@ body:has(#invite) #hint { visibility: hidden; }      /* 쪽지가 떠 있는 동
 #tint input::-webkit-slider-thumb { -webkit-appearance: none; width: calc(var(--s) * 10); height: calc(var(--s) * 16); margin-top: calc(var(--s) * -5); background: #d98a3a; box-shadow: 0 0 0 calc(var(--s) * 1.5) var(--ink); }
 #tint input::-moz-range-thumb { width: calc(var(--s) * 10); height: calc(var(--s) * 16); border: 0; border-radius: 0; background: #d98a3a; box-shadow: 0 0 0 calc(var(--s) * 1.5) var(--ink); }
 #tint input:focus-visible { outline: calc(var(--s) * 1) solid #ffd873; }
-.mini #tint { right: 7px; top: 60px; }
+.mini #tint { right: 7px; top: 60px; -webkit-app-region: no-drag; app-region: no-drag; }
 .quiet #hud, .quiet #bank { opacity: 0; pointer-events: none; }
 .quiet #stage { cursor: none; }
 
@@ -335,6 +335,10 @@ body:has(#invite) #hint { visibility: hidden; }      /* 쪽지가 떠 있는 동
 #float button:hover { background: #d98a3a; }
 #float canvas { width: 33px; height: 33px; }
 @media (max-width: 400px) { #float button { width: 34px; height: 34px; } #float canvas { width: 22px; height: 22px; } }
+/* 앱 위젯은 창이 비친다: 작게 떠 있을 때 풍경을 통째로 연하게 한다. 단추와 투명도 막대는 풍경 밖에 있어 또렷하다 */
+.glass, .glass body { background: transparent; }
+.glass .mini #stage { opacity: var(--see, 1); border-radius: 10px; }
+.glass .mini #float.near { opacity: 1; }
 /* 위젯을 크게 펼쳤을 때 창을 옮기는 손잡이 */
 #grip { display: none; position: absolute; z-index: 1; left: 50%; top: 0; width: 132px; height: 20px; transform: translateX(-50%); cursor: grab; -webkit-app-region: drag; app-region: drag; background: radial-gradient(circle, rgba(251, 241, 216, .8) 1.2px, transparent 1.6px) center / 7px 6px content-box; padding: 4px 38px; background-color: rgba(23, 32, 44, .5); }
 .float #grip { display: block; }
